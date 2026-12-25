@@ -1,8 +1,12 @@
 "use client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { api, type Message, OFFLINE, problem } from "@/lib/api";
+import { api, type Family, type Message, OFFLINE, problem, recording } from "@/lib/api";
+import { Clip } from "./Clip";
+import { VideoButton } from "./VideoButton";
+import { VoiceButton } from "./VoiceButton";
 
-export function Chat({ messages, agent, practice, refresh }: { messages: Message[]; agent: string; practice: boolean; refresh: () => Promise<void> }) {
+export function Chat({ messages, family, refresh }: { messages: Message[]; family: Family; refresh: () => Promise<void> }) {
+  const agent = family.agent_name;
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,14 +34,29 @@ export function Chat({ messages, agent, practice, refresh }: { messages: Message
   return (
     <>
       <div className="scroll" aria-live="polite">
-        {messages.map((m) => <div key={m.id} className={`bubble ${m.sender}`}>{m.body}</div>)}
-        {practice && <p className="soft">Practice mode: {agent}&apos;s replies are scripted, not from the AI.</p>}
+        {messages.map((m) => (
+          <div key={m.id} className={`bubble ${m.sender}`}>
+            {m.body}
+            {m.recording && <audio controls preload="none" src={recording(m.recording)} />}
+            {m.clips && (
+              <div className="clips">
+                {m.clips.lesson && <Clip label="How you make it" id={m.clips.lesson} at={m.clips.lesson_seconds} />}
+                <Clip label="Their try" id={m.clips.attempt} at={m.clips.attempt_seconds} />
+              </div>
+            )}
+            {m.card && m.recipe_id && <a className="quiet" href={`#recipe/${m.recipe_id}`}>Open the recipe</a>}
+          </div>
+        ))}
+        {family.video_wanted && (
+          <VideoButton kind="lesson" recipe={family.video_wanted.recipe_id} label={`Send your ${family.video_wanted.dish} video`} family={family} refresh={refresh} />
+        )}
+        {family.practice && <p className="soft">Practice mode: {agent}&apos;s replies are scripted, not from the AI.</p>}
         <div ref={end} />
       </div>
       {error && <p className="error notice" role="alert">{error}</p>}
       <form className="composer" onSubmit={send}>
         <input aria-label={`Message ${agent}`} placeholder="Ask for a dish" maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="primary" disabled={busy || !text.trim()}>Send</button>
+        {text.trim() ? <button className="primary" disabled={busy}>Send</button> : <VoiceButton family={family} refresh={refresh} onError={setError} />}
       </form>
     </>
   );

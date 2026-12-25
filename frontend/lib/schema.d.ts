@@ -4,6 +4,153 @@
  */
 
 export interface paths {
+    "/api/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Recording */
+        post: operations["start_recording_api_recordings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recipes */
+        get: operations["list_recipes_api_recipes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recipes/{recipe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recipe */
+        get: operations["get_recipe_api_recipes__recipe_id__get"];
+        /**
+         * Correct Recipe
+         * @description Only the person who taught it can change it. Saving also confirms every amount.
+         */
+        put: operations["correct_recipe_api_recipes__recipe_id__put"];
+        post?: never;
+        /**
+         * Delete Recipe
+         * @description Removes the recipe, its history, every video of it and every message about it.
+         */
+        delete: operations["delete_recipe_api_recipes__recipe_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recipes/{recipe_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["get_version_api_recipes__recipe_id__versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{recording_id}/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask About Attempt
+         * @description The learner picks which difference is worth asking about. The relative then sees both clips.
+         */
+        post: operations["ask_about_attempt_api_attempts__recording_id__ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recordings/{recording_id}/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Play */
+        get: operations["play_api_recordings__recording_id___part__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Subscribe */
+        post: operations["subscribe_api_notifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notifications/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsubscribe */
+        post: operations["unsubscribe_api_notifications_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -64,11 +211,48 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Update Me
-         * @description Keeps reminders in this person's daytime.
-         */
+        /** Update Me */
         post: operations["update_me_api_me_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Me
+         * @description Removes this person, every recipe they taught, and all their messages and recordings.
+         */
+        post: operations["delete_me_api_me_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/family/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Family
+         * @description Removes everything the family ever saved.
+         */
+        post: operations["delete_family_api_family_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -205,6 +389,53 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Ask */
+        Ask: {
+            /** Difference */
+            difference: number;
+        };
+        /** Attempt */
+        Attempt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "uploading" | "uploaded" | "ready" | "failed";
+            /** Compared */
+            compared: boolean;
+            /** Differences */
+            differences: components["schemas"]["Noticed"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** Clips */
+        Clips: {
+            /** Lesson */
+            lesson: string | null;
+            /** Lesson Seconds */
+            lesson_seconds: number | null;
+            /**
+             * Attempt
+             * Format: uuid
+             */
+            attempt: string;
+            /** Attempt Seconds */
+            attempt_seconds: number | null;
+        };
+        /** Correction */
+        Correction: {
+            /** Base */
+            base: number;
+            guide: components["schemas"]["Guide"];
+        };
         /** Family */
         Family: {
             /** Name */
@@ -213,6 +444,11 @@ export interface components {
             agent_name: string;
             /** Practice */
             practice: boolean;
+            video_wanted: components["schemas"]["Wanted"] | null;
+            /** Agreed */
+            agreed: boolean;
+            /** Push Key */
+            push_key: string | null;
             /**
              * Me
              * Format: uuid
@@ -221,10 +457,39 @@ export interface components {
             /** Members */
             members: components["schemas"]["Member"][];
         };
+        /** Farewell */
+        Farewell: {
+            /** Name */
+            name: string;
+        };
+        /** Guide */
+        Guide: {
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Ingredients */
+            ingredients: components["schemas"]["Ingredient"][];
+            /** Tools */
+            tools: string[];
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /** Tips */
+            tips: string[];
+            /** Not Known */
+            not_known: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Ingredient */
+        Ingredient: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string | null;
         };
         /** Invite */
         Invite: {
@@ -287,6 +552,9 @@ export interface components {
             recipe_id: string | null;
             /** Card */
             card: boolean;
+            /** Recording */
+            recording: string | null;
+            clips: components["schemas"]["Clips"] | null;
             /**
              * Created At
              * Format: date-time
@@ -296,7 +564,9 @@ export interface components {
         /** MySettings */
         MySettings: {
             /** Timezone */
-            timezone: string;
+            timezone?: string | null;
+            /** Agree To Recordings */
+            agree_to_recordings?: true | null;
         };
         /** NewFamily */
         NewFamily: {
@@ -314,6 +584,35 @@ export interface components {
              */
             client_id: string;
         };
+        /** NewRecording */
+        NewRecording: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "lesson" | "attempt" | "voice";
+            /** Size */
+            size: number;
+            /** Recipe Id */
+            recipe_id?: string | null;
+        };
+        /** Noticed */
+        Noticed: {
+            /** Title */
+            title: string;
+            /** Theirs */
+            theirs: string;
+            /** Yours */
+            yours: string;
+            /** Lesson Seconds */
+            lesson_seconds: number | null;
+            /** Attempt Seconds */
+            attempt_seconds: number | null;
+            /** Question For Teacher */
+            question_for_teacher: string;
+            /** Asked */
+            asked: boolean;
+        };
         /** Person */
         Person: {
             /** Name */
@@ -329,6 +628,67 @@ export interface components {
              */
             language: string;
         };
+        /** Recipe */
+        Recipe: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Dish */
+            dish: string;
+            /** Teacher */
+            teacher: string;
+            /** Mine */
+            mine: boolean;
+            /** Version */
+            version: number;
+            guide: components["schemas"]["Guide"];
+            /** Check */
+            check: string[];
+            /** Lesson */
+            lesson: string | null;
+            /** Lesson Seconds */
+            lesson_seconds: number | null;
+            /** Told */
+            told: components["schemas"]["Told"][];
+            /** Versions */
+            versions: components["schemas"]["Version"][];
+            /** Attempts */
+            attempts: components["schemas"]["Attempt"][];
+            /** Asks Left */
+            asks_left: number;
+        };
+        /** RecipeCard */
+        RecipeCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Dish */
+            dish: string;
+            /** Summary */
+            summary: string;
+            /** Teacher */
+            teacher: string;
+            /** Poster */
+            poster: string | null;
+            /** To Check */
+            to_check: number;
+            /** Mine */
+            mine: boolean;
+        };
+        /** Recording */
+        Recording: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** SignOutOthers */
         SignOutOthers: {
             /**
@@ -336,6 +696,43 @@ export interface components {
              * @default false
              */
             sign_out_devices: boolean;
+        };
+        /** Step */
+        Step: {
+            /** Text */
+            text: string;
+            /** Done When */
+            done_when: string | null;
+            /** Video Seconds */
+            video_seconds: number | null;
+        };
+        /** Subscription */
+        Subscription: {
+            /** Endpoint */
+            endpoint: string;
+            /** P256Dh */
+            p256dh: string;
+            /** Auth */
+            auth: string;
+        };
+        /** Told */
+        Told: {
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+            /** Asked By */
+            asked_by: string | null;
+            /**
+             * Answered At
+             * Format: date-time
+             */
+            answered_at: string;
+        };
+        /** Unsubscribe */
+        Unsubscribe: {
+            /** Endpoint */
+            endpoint: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -349,6 +746,28 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Version */
+        Version: {
+            /** Id */
+            id: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** Wanted */
+        Wanted: {
+            /**
+             * Recipe Id
+             * Format: uuid
+             */
+            recipe_id: string;
+            /** Dish */
+            dish: string;
         };
         /** You */
         You: {
@@ -379,6 +798,322 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    start_recording_api_recordings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRecording"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recording"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recipes_api_recipes_get: {
+        parameters: {
+            query?: {
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeCard"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recipe_api_recipes__recipe_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recipe"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_recipe_api_recipes__recipe_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_recipe_api_recipes__recipe_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_recipes__recipe_id__versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Guide"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_about_attempt_api_attempts__recording_id__ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Ask"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    play_api_recordings__recording_id___part__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recording_id: string;
+                part: "file" | "poster";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    subscribe_api_notifications_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Subscription"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsubscribe_api_notifications_off_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unsubscribe"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -464,6 +1199,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MySettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_me_api_me_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Farewell"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_family_api_family_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Farewell"];
             };
         };
         responses: {

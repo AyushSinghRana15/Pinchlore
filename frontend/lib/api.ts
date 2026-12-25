@@ -6,6 +6,12 @@ export type Message = components["schemas"]["Message"];
 export type Person = components["schemas"]["Person"];
 export type Invite = components["schemas"]["Invite"];
 
+export type RecipeCard = components["schemas"]["RecipeCard"];
+export type Recipe = components["schemas"]["Recipe"];
+export type Guide = components["schemas"]["Guide"];
+
+export const recording = (id: string, part: "file" | "poster" = "file") => `/api/recordings/${id}/${part}`;
+
 export const api = createClient<paths>();
 
 /** Turns any failed reply into a sentence a person can read. */

@@ -5,15 +5,18 @@
     "dev": "next dev",
     "build": "next build",
     "check": "tsc --noEmit",
-    "types": "sh ../scripts/types.sh"
+    "types": "sh ../scripts/types.sh",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "next": "^16.5.3",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tus-js-client": "^4.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

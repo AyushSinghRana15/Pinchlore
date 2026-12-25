@@ -33,7 +33,7 @@ services:
       DB_HOST: db
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4310}
       AI_MODE: ${AI_MODE:-scripted}
-    secrets: [db_app_password]
+    secrets: [db_app_password, vapid_private_key]
     volumes: ["media:/media"]
     networks: [data, front]
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -53,7 +53,11 @@ services:
       DB_HOST: db
       TEMPORAL_ADDRESS: temporal:7233
       AI_MODE: ${AI_MODE:-scripted}
-    secrets: [db_app_password, db_relay_password]
+      DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_API_KEY_VIDEO: ${OPENROUTER_API_KEY_VIDEO:-}
+      OPENROUTER_API_KEY_SPEECH: ${OPENROUTER_API_KEY_SPEECH:-}
+    secrets: [db_app_password, db_relay_password, vapid_private_key]
     volumes: ["media:/media:ro"]
     networks: [data, front]
     depends_on: { migrate: { condition: service_completed_successfully }, temporal-namespace: { condition: service_completed_successfully } }
@@ -68,6 +72,10 @@ services:
       DB_HOST: db
       TEMPORAL_ADDRESS: temporal:7233
       AI_MODE: ${AI_MODE:-scripted}
+      DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_API_KEY_VIDEO: ${OPENROUTER_API_KEY_VIDEO:-}
+      OPENROUTER_API_KEY_SPEECH: ${OPENROUTER_API_KEY_SPEECH:-}
     secrets: [db_app_password]
     volumes: ["media:/media"]
     networks: [data, front]
@@ -138,3 +146,4 @@ secrets:
   db_app_password: { file: infra/secrets/db_app_password }
   db_relay_password: { file: infra/secrets/db_relay_password }
   db_temporal_password: { file: infra/secrets/db_temporal_password }
+  vapid_private_key: { file: infra/secrets/vapid_private_key }

@@ -12,3 +12,5 @@ infra/secrets/
 next-env.d.ts
 node_modules/
 openapi.json
+test-results/
+playwright-report/

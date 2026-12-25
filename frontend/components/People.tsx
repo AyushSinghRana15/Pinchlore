@@ -1,6 +1,8 @@
 "use client";
 import { type FormEvent, useState } from "react";
 import { api, type Family, OFFLINE, problem } from "@/lib/api";
+import { turnOff } from "@/lib/push";
+import { Notifications } from "./Notifications";
 import { PersonFields, readPerson } from "./PersonFields";
 
 export function People({ family, refresh, onSignOut }: { family: Family; refresh: () => Promise<void>; onSignOut: () => void }) {
@@ -22,6 +24,16 @@ export function People({ family, refresh, onSignOut }: { family: Family; refresh
       const { data, error } = await api.POST("/api/members", { body: person });
       if (!data) return setError(problem(error));
       setInvite({ name: person.name, link: data.link }); form.reset(); await refresh();
+    });
+  }
+  function leave() {
+    const name = prompt(organiser
+      ? `This deletes every recipe, video and message in the ${family.name} family, for everyone. It can't be undone.\n\nType the family name to confirm:`
+      : "This deletes your recipes, videos and messages. Your family loses the recipes you taught. It can't be undone.\n\nType your name to confirm:");
+    if (!name) return;
+    void run(async () => {
+      const { error } = await api.POST(organiser ? "/api/family/delete" : "/api/me/delete", { body: { name } });
+      if (error) setError(problem(error)); else onSignOut();
     });
   }
   function reinvite(id: string, name: string, joined: boolean) {
@@ -65,7 +77,13 @@ export function People({ family, refresh, onSignOut }: { family: Family; refresh
           <button className="primary" disabled={busy}>Make invite link</button>
         </form>
       )}
-      <button className="quiet" onClick={() => void run(async () => { await api.POST("/api/sign-out"); onSignOut(); })}>Sign out on this device</button>
+      <Notifications pushKey={family.push_key} agent={family.agent_name} />
+      <section>
+        <h2>Your account</h2>
+        <button className="quiet" onClick={() => void run(async () => { await turnOff().catch(() => {}); await api.POST("/api/sign-out"); onSignOut(); })}>Sign out on this device</button>
+        <br />
+        <button className="quiet danger" onClick={leave}>{organiser ? "Delete the whole family space" : "Delete me and everything I added"}</button>
+      </section>
     </div>
   );
 }
