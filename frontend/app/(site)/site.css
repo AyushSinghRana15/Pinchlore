@@ -1,12 +1,9 @@
 /* The public pages. Everything is under .site, so nothing here reaches the app. */
 .site {
-  --plum: #4d2140; --plum-ink: #fdeef6; --chilli: #b5432b; --shade: rgb(0 0 0 / 0.3);
+  --shade: rgb(90 30 5 / 0.25);
   overflow-x: clip; font-size: 18px;
 }
-@media (prefers-color-scheme: dark) { .site { --plum: #36172d; --chilli: #f0937b; --shade: rgb(0 0 0 / 0.4); } }
-/* On the deep green, buttons and outlines turn gold. The form on it is an ordinary sheet again. */
-.site .bar, .site .hero, .site .title, .site .closing, .site .begin, .site .own .last { --accent: var(--gold); --on: var(--on-gold); }
-.site .sheet { --accent: var(--leaf); --on: var(--on-leaf); }
+@media (prefers-color-scheme: dark) { .site { --shade: rgb(0 0 0 / 0.4); } }
 .site section { margin: 0; }
 .site .band { padding: clamp(44px, 7vw, 96px) max(20px, calc((100vw - 1200px) / 2)); }
 .site h1 { font-size: clamp(38px, 5.4vw, 66px); line-height: 1.02; }
@@ -61,16 +58,16 @@
 .site .left { left: 14px; } .site .right { right: 14px; }
 .site figcaption { font-size: 15px; margin-top: 10px; }
 
-.site .kept { background: var(--mine); display: grid; gap: clamp(24px, 4vw, 48px); }
+.site .kept { background: var(--panel); display: grid; gap: clamp(24px, 4vw, 48px); }
 .site .kept h2 { max-width: 20ch; }
 .site .kept img { display: block; width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); }
 .site dl, .site dd { margin: 0; }
 .site dt { font: 700 23px/1.2 var(--display); margin-bottom: 6px; }
 .site .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 40px; }
 
-.site .ways { background: var(--plum); color: var(--plum-ink); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 32px 64px; }
+.site .ways { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 32px 64px; }
 .site .ways dl { display: grid; gap: 24px; }
-.site .ways dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 6px 32px; padding-bottom: 24px; border-bottom: 1px solid rgb(255 255 255 / 0.22); }
+.site .ways dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 6px 32px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
 .site .ways dl > div:last-child { border: 0; padding: 0; }
 
 .site .own { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
@@ -96,7 +93,7 @@
 .site .sees { display: grid; gap: 24px; }
 .site .sees dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px 40px; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .site .sees dt { margin: 0; }
-.site .parts { background: var(--mine); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 72px; }
+.site .parts { background: var(--panel); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 72px; }
 .site .parts h2 { font-size: 27px; }
 .site .parts ul { margin: 14px 0 0; padding-left: 22px; }
 .site .parts li { margin-bottom: 10px; }
@@ -149,3 +146,7 @@
 @keyframes rise { from { transform: perspective(1400px) rotateX(24deg) scale(0.9); } }
 @keyframes turn { from { opacity: 0.25; transform: rotateX(-38deg) translateY(26px); } }
 @keyframes up { from { opacity: 0.3; transform: translateY(34px); } }
+
+/* Shared recipes line up with the rest of the site. */
+.site .discover, .site .recipe.shared { max-width: none; }
+.site .shared h2 { font-size: clamp(24px, 2.4vw, 30px); }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Enter } from "@/components/site/Enter";
 
-export const metadata: Metadata = { title: "Questions", description: "Answers about joining, filming, languages, mistakes and cost." };
+export const metadata: Metadata = { title: "Questions", description: "Answers about joining, filming, sharing, mistakes and cost." };
 
 const GROUPS: [string, [string, string][]][] = [
   ["Joining", [
@@ -18,7 +18,13 @@ const GROUPS: [string, [string, string][]][] = [
   ["Trust", [
     ["What if Pip gets something wrong?", "The person who taught the dish can correct any line. Amounts nobody said are marked “please check” until they confirm them."],
     ["Can Pip message people on its own?", "Only to ask the person who makes a dish that someone requested, to pass on answers, and to remind them once. It can't contact anyone outside the family."],
-    ["Can another family find our recipes?", "No. There's no search across families and no public page. The database itself keeps each family separate."],
+    ["Can another family find our recipes?", "Only the ones you choose to share. Every recipe starts as Family, which the database itself keeps separate. If the person who taught it makes it Social, other people can find that copy."],
+  ]],
+  ["Sharing with everyone", [
+    ["What's the difference between Family and Social?", "A Family recipe is only for your family. A Social recipe has a public copy that anyone can cook, rate, save and comment on."],
+    ["Who can share my recipe?", "Only you, if you taught it. An organiser can take it down, but can't share it for you."],
+    ["Can I change my mind?", "Yes. Make it Family again and the public copy goes, along with its ratings and comments."],
+    ["What if I see something bad?", "Choose Report under the recipe or comment. If three families report the same thing, it's hidden until whoever runs Pinchlore has looked at it."],
   ]],
   ["The project", [
     ["What does it cost?", "Pinchlore doesn't charge anything. Whoever runs the server pays for it and for the AI, which comes to about a cent or two for each dish in our tests."],

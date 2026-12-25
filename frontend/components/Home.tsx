@@ -2,6 +2,8 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type Family, type Message, OFFLINE, problem, recording } from "@/lib/api";
 import { seen } from "@/lib/recipes";
+import { IN_APP, type Myself, type PostCard } from "@/lib/social";
+import { Dish } from "./social/Dish";
 import { newId, send } from "@/lib/send";
 import { Tilt } from "./Tilt";
 
@@ -16,6 +18,8 @@ export function Home({ family, messages, refresh }: { family: Family; messages: 
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [elsewhere, setElsewhere] = useState<PostCard[]>([]);
+  const [cook, setCook] = useState<Myself | null>(null);
   const [noLogin, setNoLogin] = useState(false);
   const attempt = useRef<{ body: string; id: string } | null>(null);
   const said = messages.findLast((m) => m.sender === "agent"), others = family.members.filter((m) => m.id !== me.id);
@@ -23,6 +27,10 @@ export function Home({ family, messages, refresh }: { family: Family; messages: 
   useEffect(() => {
     api.GET("/api/recipes", { params: { query: { search: "" } } }).then(({ data }) => { if (data) { seen.list = data; setRecipes(data); } }, () => {});
   }, [messages.length]);
+  useEffect(() => {
+    api.GET("/api/social", { params: { query: {} } }).then(({ data }) => { if (data) setElsewhere(data.filter((p) => !p.ours).slice(0, 4)); }, () => {});
+    api.GET("/api/social/me").then(({ data }) => { if (data) setCook(data); }, () => {});
+  }, []);
   useEffect(() => { if (!later()) api.GET("/api/account").then(({ data }) => setNoLogin(!!data && !data.email && !data.google), () => {}); }, []);
 
   async function ask(event: FormEvent) {
@@ -55,6 +63,9 @@ export function Home({ family, messages, refresh }: { family: Family; messages: 
         {family.video_wanted && (
           <a className="card wanted" href="#chat"><strong>Someone would love your {family.video_wanted.dish}</strong><span>Film it next time you cook, or tell {agent} in words.</span></a>
         )}
+        {cook?.cook_id && cook.new_ratings > 0 && (
+          <a className="card" href={IN_APP.cook(cook.cook_id)} onClick={() => void api.POST("/api/social/seen").catch(() => {})}><strong>{cook.new_ratings} new {cook.new_ratings === 1 ? "rating" : "ratings"}</strong><span>See what other families thought of your dishes.</span></a>
+        )}
         {said && <a className="card" href="#chat"><strong>{agent} said</strong><span className="lines">{said.body}</span></a>}
         {me.organiser && others.length === 0 && (
           <a className="card wanted" href="#manage"><strong>Invite your first relative</strong><span>Make a personal link and send it however you usually talk.</span></a>
@@ -80,6 +91,13 @@ export function Home({ family, messages, refresh }: { family: Family; messages: 
           ))}
         </ul>
       </section>
+
+      {elsewhere.length > 0 && (
+        <section>
+          <div className="heading"><h2>From other families</h2><a className="quiet" href={IN_APP.all}>Discover more</a></div>
+          <ul className="recipes dishes">{elsewhere.map((p) => <Dish key={p.id} post={p} places={IN_APP} />)}</ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Enter, SignInLink } from "@/components/site/Enter";
 import "./site.css";
 
-const PAGES = [["/", "Home"], ["/how-it-works", "How it works"], ["/privacy", "Privacy"], ["/questions", "Questions"]] as const;
+const PAGES = [["/", "Home"], ["/recipes", "Recipes"], ["/how-it-works", "How it works"], ["/privacy", "Privacy"], ["/questions", "Questions"]] as const;
 const links = PAGES.map(([to, name]) => <a key={to} href={to}>{name}</a>);
 
 export default function SiteLayout({ children }: { children: ReactNode }) {

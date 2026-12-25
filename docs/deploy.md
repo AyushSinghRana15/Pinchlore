@@ -33,6 +33,27 @@ You need a Linux server with 4 GB of memory and Docker, a domain, and OpenRouter
 
    Without released images, use `docker compose up --build -d --wait` instead.
 
+## Sign in with Google
+
+Optional. Without it, the button doesn't appear and everything else works.
+
+1. In [Google Cloud's Clients page](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Web application**.
+2. Add this authorised redirect address: `https://pinchlore.example.com/api/google/callback`. For your own computer, use `http://localhost:4310/api/google/callback`.
+3. Put its ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Run `docker compose up -d --wait`.
+
+While the client is in testing, only the test users you list in Google can sign in with it.
+
+## Looking after public recipes
+
+Anyone can read what cooks share, so someone has to look at reports. Something three families report is hidden until you decide.
+
+| To | Run |
+|---|---|
+| See what was reported | `npm run moderate` |
+| Hide something | `npm run moderate -- hide <id>` |
+| Show it again and clear its reports | `npm run moderate -- show <id>` |
+
 ## Updating
 
 Back up, change `VERSION`, and start again. The database is upgraded on the way up.
@@ -73,4 +94,5 @@ It uses about 1 GB of memory. Alerts show there; add a contact point to be told 
 - [ ] A test family works on two phones, including a video and a voice message.
 - [ ] A backup has been restored somewhere else.
 - [ ] The backup password is stored off the server.
+- [ ] Someone checks reports regularly, and people know how to reach them.
 - [ ] Someone in the family reads the consent text, and it's still accurate.

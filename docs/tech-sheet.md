@@ -22,7 +22,9 @@ Pinchlore. Decided 2026-12-25. Goal: **portfolio project**, so clear architectur
 | Video | FFmpeg in a separate worker | Default | Heavy work can't slow the API |
 | Uploads | Resumable uploads (tus protocol) | Default | Long phone videos survive a lost connection |
 | Media storage | Private disk volume behind a storage interface | Default | Enough for one server; can move to S3 later |
-| Sign-in | One-time invite link, then a session tied to that device | Default | Replaces phone codes, which are parked |
+| Joining | One-time invite link, then a session tied to that device | Default | Replaces phone codes, which are parked. Relatives never need a password |
+| Sign-in | Email or user ID with a password (Argon2id), or Google (OpenID Connect with PKCE) | You | Convenient on a second device. Email is the key; the user ID is a second name for it |
+| Public recipes | Separate copies in their own tables, with ratings, follows and reports | You | Family tables stay locked, so sharing can only add, never open |
 | Notifications | Web push | Default | Replaces WhatsApp, which is parked |
 | Hosting | One rented server, Docker Compose, Caddy for HTTPS | You | Low cost; same setup as local |
 | Observability | OpenTelemetry, Grafana, Loki, Tempo, Prometheus | You | Open source; one view across API, workflows and AI |
@@ -77,9 +79,21 @@ Only Caddy is reachable from the internet. Temporal, Postgres and Grafana are no
 
 An unfinished recipe and its video are visible only to the person teaching it.
 
+**The public side is the one exception, by design.** `cooks`, `posts` and `ratings` can be read by anyone, and written only by the family that owns the row. A post holds a copy of the recipe, so nothing in `recipes` is ever opened. The API never returns the family, member or recipe behind a post. Saves, follows and reports stay private. Three families reporting the same thing hides it, through a database trigger that no family can undo; `npm run moderate` is how the server's operator decides.
+
+## Signing in
+
+- **Sessions** are random tokens in an HttpOnly cookie. The database keeps only their hashes.
+- **Passwords** are hashed with Argon2id. A wrong password and an unknown name get the same answer in the same time, and tries are limited by address and by name.
+- **Google** is asked only for an email address. Accounts are linked by Google's permanent ID, never by a matching email.
+- **A forgotten password** is replaced through a new link from an organiser, because there is no mail provider yet.
+- **Organisers** see counts and who has joined, never chats, unfinished recipes or tries. They can't lock or remove each other, and the last one can't step down.
+
 ## Main tables
 
-`families`, `members`, `invites`, `sessions`, `push_subscriptions`, `messages`, `recipes`, `recipe_versions`, `recordings`, `questions`, `requests`, `request_askers`, `ai_calls`, `outbox`
+`families`, `members`, `invites`, `sessions`, `logins`, `push_subscriptions`, `messages`, `recipes`, `recipe_versions`, `recordings`, `questions`, `requests`, `request_askers`, `ai_calls`, `outbox`
+
+Public side: `cooks`, `posts`, `ratings`, `follows`, `saves`, `reports`
 
 A recipe's steps and ingredients are saved as one document per version, because they are always read and changed together. Amounts that nobody said or typed are flagged. `ai_calls` stores tokens, cost, time and outcome, not the content.
 

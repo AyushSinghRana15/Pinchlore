@@ -38,6 +38,11 @@ async function say(page: Page, text: string) {
   await page.getByPlaceholder("Ask for a dish").fill(text);
   await page.getByRole("button", { name: "Send", exact: true }).click();
 }
+/** On a phone it's behind Family, so the tabs stay easy to tap. */
+async function manage(page: Page) {
+  await page.getByRole("link", { name: "Family", exact: true }).click();
+  await page.getByRole("link", { name: "Invite and manage" }).click();
+}
 const heard = (page: Page, text: string) => expect(page.locator(".bubble.agent").filter({ hasText: text }).last()).toBeVisible();
 
 test("a filmed recipe, a try, a question and a correction", async ({ browser }) => {
@@ -107,7 +112,7 @@ test("a voice message", async ({ browser }) => {
 
 test("deleting the whole family space", async ({ browser }) => {
   const { ravi, asha } = await start(browser, "Goodbye");
-  await ravi.getByRole("link", { name: "Manage", exact: true }).click();
+  await manage(ravi);
   ravi.on("dialog", (d) => void d.accept("Goodbye"));
   await ravi.getByRole("button", { name: "Delete the whole family space" }).click();
   await expect(ravi.getByRole("button", { name: "Sign in" })).toBeVisible();
@@ -143,7 +148,7 @@ test("signing in on another device, and looking after the family", async ({ brow
   await expect(asha.getByText("You can use it to sign in on any device")).toBeVisible();
 
   ravi.on("dialog", (d) => void d.accept());
-  await ravi.getByRole("link", { name: "Manage", exact: true }).click();
+  await manage(ravi);
   await expect(ravi.locator(".people li").filter({ hasText: "Asha" })).toContainText("1 request waiting");
   await expect(ravi.getByText("kheer")).toHaveCount(0);
   await ravi.getByLabel("Your helper's name").fill("Chotu");
@@ -166,4 +171,67 @@ test("every screen fits a small phone", async ({ browser }) => {
     await expect(ravi.locator(".stage")).toBeVisible();
     expect(await ravi.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll(".scroll")].map((e) => e.scrollWidth - e.clientWidth))), `${to || "home"} scrolls sideways`).toBeLessThanOrEqual(0);
   }
+});
+
+test("sharing a recipe with everyone, and another family rating it", async ({ browser }) => {
+  const [{ ravi, asha }, { ravi: lee }] = await Promise.all([start(browser, "Sharers"), start(browser, "Tasters")]);
+  const dish = `dal${Date.now().toString(36)}`;
+  await say(ravi, `I want to learn Asha's ${dish} recipe`);
+  await heard(asha, `learn your ${dish}`);
+  await say(asha, "Boil it slowly, then fry onions and pour them over");
+  await heard(asha, "main ingredient");
+  await say(asha, "One cup");
+  await heard(asha, "How can you tell");
+  await say(asha, "When it smells nutty");
+  await heard(asha, "saved in the family library");
+
+  await ravi.getByRole("link", { name: "Recipes", exact: true }).click();
+  await ravi.locator(".library").getByRole("link", { name: new RegExp(dish) }).click();
+  await expect(ravi.getByRole("heading", { name: "Steps" })).toBeVisible();
+  await expect(ravi.getByRole("button", { name: /Social/ })).toHaveCount(0); // only the teacher decides
+
+  await asha.getByRole("link", { name: "Recipes", exact: true }).click();
+  await asha.locator(".library").getByRole("link", { name: new RegExp(dish) }).click();
+  await expect(asha.locator(".sharing").getByRole("button", { name: /^Family/ })).toHaveAttribute("aria-pressed", "true");
+  await asha.route("**/api/social/me", async (route) => { await new Promise((r) => setTimeout(r, 800)); await route.continue(); });
+  await asha.locator(".sharing").getByRole("button", { name: /^Social/ }).click();
+  await expect(asha.getByRole("region", { name: "Exactly what will be shared" })).toContainText("One cup");
+  await asha.getByLabel("Your public name").fill("Grandma A");
+  await asha.waitForTimeout(1200);
+  await expect(asha.getByLabel("Your public name")).toHaveValue("Grandma A"); // a slow reply once wiped this
+  await asha.getByRole("button", { name: "Share with everyone" }).click();
+  await expect(asha.locator(".sharing").getByRole("button", { name: /^Social/ })).toHaveAttribute("aria-pressed", "true");
+
+  const stranger = watched(await (await browser.newContext()).newPage());
+  await stranger.goto("/recipes");
+  await stranger.getByLabel("Search shared recipes").fill(dish);
+  await stranger.getByRole("link", { name: new RegExp(dish) }).click();
+  await expect(stranger.getByRole("link", { name: "Grandma A" })).toBeVisible();
+  await expect(stranger.getByText("Sharers")).toHaveCount(0);
+  await expect(stranger.getByRole("link", { name: "Sign in" }).last()).toBeVisible();
+
+  await lee.getByRole("link", { name: "Discover", exact: true }).click();
+  await lee.getByLabel("Search shared recipes").fill(dish);
+  await lee.getByRole("link", { name: new RegExp(dish) }).click();
+  await lee.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(lee.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+  await lee.getByLabel("4 stars").check({ force: true });
+  await lee.getByLabel("What did you change").fill("Worth the wait");
+  await lee.getByLabel("Your public name").fill("Lee");
+  await lee.getByRole("button", { name: "Post my rating" }).click();
+  await expect(lee.locator(".said-list").getByText("Worth the wait")).toBeVisible();
+  await expect(lee.getByText("from 1 rating")).toBeVisible();
+  await lee.getByRole("link", { name: "Recipes", exact: true }).click();
+  await lee.getByRole("button", { name: "Social", exact: true }).click();
+  await expect(lee.locator(".library").getByRole("link", { name: new RegExp(dish) })).toBeVisible();
+
+  await asha.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(asha.getByText("1 new rating")).toBeVisible();
+  await asha.getByRole("link", { name: "Recipes", exact: true }).click();
+  await asha.locator(".library").getByRole("link", { name: new RegExp(dish) }).click();
+  asha.once("dialog", (d) => void d.accept());
+  await asha.locator(".sharing").getByRole("button", { name: /^Family/ }).click();
+  await expect(asha.locator(".sharing").getByRole("button", { name: /^Family/ })).toHaveAttribute("aria-pressed", "true");
+  await stranger.reload();
+  await expect(stranger.getByText("isn't shared any more")).toBeVisible();
 });

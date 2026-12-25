@@ -32,6 +32,7 @@ class RecipeCard(BaseModel):
     poster: UUID | None
     to_check: int
     mine: bool
+    social: bool  # shared with everyone, not only the family
 
 
 class Version(BaseModel):
@@ -59,6 +60,14 @@ class Attempt(BaseModel):
     created_at: datetime
 
 
+class Shared(BaseModel):
+    post_id: UUID
+    picture: bool
+    video: bool
+    outdated: bool  # the family's recipe has changed since
+    hidden: bool  # after reports, until it has been checked
+
+
 class Recipe(BaseModel):
     id: UUID
     dish: str
@@ -72,6 +81,7 @@ class Recipe(BaseModel):
     told: list[Told]
     versions: list[Version]
     attempts: list[Attempt]
+    shared: Shared | None  # None means only the family can see it
     asks_left: int  # how many more questions this person's newest try may send
 
 
@@ -90,14 +100,15 @@ async def list_recipes(me: SignedIn, db: Db, search: Annotated[str, StringConstr
         found = await rows(conn, f"""
             SELECT r.id, r.dish, r.teacher_id, m.name AS teacher, v.guide,
                    (SELECT id FROM recordings c WHERE c.recipe_id = r.id AND c.kind = 'lesson' AND c.state = 'ready'
-                    ORDER BY created_at DESC LIMIT 1) AS poster
+                    ORDER BY created_at DESC LIMIT 1) AS poster,
+                   EXISTS (SELECT 1 FROM posts p WHERE p.recipe_id = r.id) AS social
             FROM recipes r JOIN members m ON m.id = r.teacher_id {LATEST}
             WHERE r.published_at IS NOT NULL
               AND (:q = '' OR concat_ws(' ', r.dish, m.name, v.guide::text) ILIKE '%' || :q || '%')
             ORDER BY r.published_at DESC LIMIT 500""", q=search.strip().replace("%", "").replace("_", " "))
         return [RecipeCard(
             id=r.id, title=r.guide["title"], dish=r.dish, summary=r.guide["summary"], teacher=r.teacher, poster=r.poster,
-            to_check=len(r.guide.get("check", [])), mine=r.teacher_id == me.member_id) for r in found]
+            to_check=len(r.guide.get("check", [])), mine=r.teacher_id == me.member_id, social=r.social) for r in found]
 
 
 @router.get("/api/recipes/{recipe_id}")
@@ -118,7 +129,11 @@ async def get_recipe(recipe_id: UUID, me: SignedIn, db: Db) -> Recipe:
         tries = await rows(conn, """SELECT id, state, differences, created_at FROM recordings WHERE recipe_id = :r AND member_id = :m
                                     AND kind = 'attempt' AND state <> 'uploading' ORDER BY created_at DESC LIMIT 20""",
                            r=recipe_id, m=me.member_id)
+        post = await one(conn, """SELECT id, picture IS NOT NULL AS picture, video IS NOT NULL AS video, version, hidden_at FROM posts
+                                  WHERE recipe_id = :r""", r=recipe_id)
         return Recipe(
+            shared=Shared(post_id=post.id, picture=post.picture, video=post.video, outdated=post.version != r.version,
+                          hidden=post.hidden_at is not None) if post else None,
             id=r.id, dish=r.dish, teacher=r.teacher, mine=r.teacher_id == me.member_id, version=r.version,
             guide=Guide.model_validate(r.guide), check=r.guide.get("check", []),
             lesson=lesson.id if lesson else None, lesson_seconds=lesson.seconds if lesson else None,

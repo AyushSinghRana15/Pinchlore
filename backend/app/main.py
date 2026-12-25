@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy import text
 
-from . import accounts, admin, library, push, telemetry, uploads
+from . import accounts, admin, library, push, social, telemetry, uploads
 from .auth import (
     Db,
     Me,
@@ -57,6 +57,7 @@ app.include_router(admin.router)
 app.include_router(uploads.router)
 app.include_router(library.router)
 app.include_router(push.router)
+app.include_router(social.router)
 
 
 @app.middleware("http")

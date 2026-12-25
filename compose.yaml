@@ -126,6 +126,7 @@ services:
 
   frontend:
     build: frontend
+    environment: { PUBLIC_URL: "${PUBLIC_URL:-http://localhost:4310}" }
     networks: [front]
     restart: unless-stopped
 

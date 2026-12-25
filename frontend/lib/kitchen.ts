@@ -99,7 +99,7 @@ export function cook(canvas: HTMLCanvasElement, hero: HTMLElement, spot: HTMLEle
   const solid = (shape: THREE.BufferGeometry, look: THREE.Material, into: THREE.Object3D = pan) => {
     const m = new THREE.Mesh(shape, look); m.castShadow = m.receiveShadow = true; into.add(m); return m;
   };
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: "#04120c" }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ color: "#3d1406" }));
   floor.rotation.x = -PI / 2; floor.position.y = -0.18; floor.receiveShadow = true; table.add(floor);
 
   // The pan

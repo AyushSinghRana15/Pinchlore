@@ -7,7 +7,7 @@ import pytest
 
 TABLES = ["families", "members", "invites", "sessions", "messages"]
 LATER_TABLES = ["logins", "recipes", "requests", "request_askers", "recordings", "questions", "recipe_versions", "push_subscriptions",
-                "ai_calls", "outbox"]
+                "ai_calls", "outbox", "cooks", "posts", "ratings", "follows", "saves", "reports"]
 
 
 def as_family(db, family_id):
@@ -108,6 +108,33 @@ def test_recipes_stay_in_the_family(app_db):
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
         app_db.execute("INSERT INTO recordings (family_id, member_id, recipe_id, kind, size) VALUES (%s, %s, %s, 'attempt', 1)",
                        [two, stranger, recipe])
+
+
+def test_only_shared_copies_are_public(app_db):
+    one, member = make(app_db)
+    two, _ = make(app_db)
+    as_family(app_db, one)
+
+    def add(query, *values):
+        return app_db.execute(f"INSERT INTO {query} RETURNING id", values).fetchone()[0]
+
+    recipe = add("recipes (family_id, teacher_id, dish) VALUES (%s, %s, 'dal')", one, member)
+    cook = add("cooks (family_id, member_id, name) VALUES (%s, %s, 'A')", one, member)
+    post = add("posts (family_id, cook_id, recipe_id, guide, version) VALUES (%s, %s, %s, '{}', 1)", one, cook, recipe)
+    app_db.execute("INSERT INTO saves (family_id, post_id) VALUES (%s, %s)", [one, post])
+    app_db.commit()
+    as_family(app_db, two)
+    assert app_db.execute("SELECT count(*) FROM posts WHERE id = %s", [post]).fetchone() == (1,)
+    for table in ("recipes", "saves", "members"):
+        assert app_db.execute(f"SELECT count(*) FROM {table} WHERE family_id = %s", [one]).fetchone() == (0,), table
+    assert app_db.execute("UPDATE posts SET guide = '[]' WHERE id = %s", [post]).rowcount == 0
+    assert app_db.execute("DELETE FROM posts WHERE id = %s", [post]).rowcount == 0
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        app_db.execute("INSERT INTO ratings (post_id, family_id, cook_id, stars) VALUES (%s, %s, %s, 5)", [post, one, cook])
+    app_db.rollback()
+    as_family(app_db, one)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        app_db.execute("UPDATE posts SET hidden_at = NULL WHERE id = %s", [post])
 
 
 def test_the_relay_sees_ids_and_nothing_else(pg, app_db):

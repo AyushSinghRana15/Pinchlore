@@ -1,4 +1,4 @@
-"""Fills a running practice-mode app with an invented family: npm run demo
+"""Fills a running practice-mode app with two invented families: npm run demo
 
 Everything goes through the public API, as real people would do it. Prints a sign-in link for each person.
 """
@@ -119,7 +119,50 @@ correct(meena, pickle, {
 ravi.say("I want to learn Asha's kheer recipe")  # left waiting, so there is something to do
 asha.hear("learn your kheer")
 
+
+# A second family, so the public recipes have cooks and ratings from outside the first one.
+tobi = Someone()
+tobi.post("/api/families", {"family_name": "Okafor", "you": {"name": "Tobi", "relation": "Son", "language": "English"}})
+invite = tobi.post("/api/members", {"name": "Ngozi", "relation": "Mother", "language": "English"})["link"]
+ngozi = Someone()
+ngozi.post("/api/invites/accept", {"token": invite.split("#")[1]})
+tobi.say("I want to learn Ngozi's jollof rice recipe")
+ngozi.hear("learn your jollof")
+ngozi.say("Blend the peppers and tomatoes, fry them well, then steam the rice in it")
+ngozi.hear("main ingredient")
+ngozi.say("Three cups")
+ngozi.hear("How can you tell")
+ngozi.say("When the oil floats and the bottom just begins to catch")
+ngozi.hear("saved in the family library")
+jollof = ngozi.get("/api/recipes")[0]["id"]
+correct(ngozi, jollof, {
+    "title": "Party jollof rice", "summary": "Smoky rice in fried pepper sauce, with a bottom that just catches.", "tools": ["Heavy pot with a lid"],
+    "ingredients": [{"name": "Long grain rice", "amount": "3 cups"}, {"name": "Red peppers", "amount": "4"}, {"name": "Tomatoes", "amount": "5"},
+                    {"name": "Onions", "amount": "2"}, {"name": "Bay leaves", "amount": None}],
+    "steps": [step("Blend the peppers, tomatoes and one onion."), step("Fry the sauce in oil.", "The oil floats on top"),
+              step("Add the washed rice and bay leaves, cover, and steam on low."), step("Leave it a little longer than feels right.", "The bottom just begins to catch")],
+    "tips": ["The smoky bottom is the best part. Share it."], "not_known": []})
+
+
+def share(who: Someone, recipe: str, name: str, film: bool = False) -> str:
+    return who.post("/api/social/share", {"recipe_id": recipe, "name": name, "picture": film, "video": film})
+
+
+def rate(who: Someone, post: str, name: str, stars: int, words: str) -> None:
+    who.http.put(f"/api/social/{post}/rating", json={"stars": stars, "body": words, "name": name}).raise_for_status()
+
+
+public_jollof = share(ngozi, jollof, "Ngozi's kitchen")
+share(meena, pickle, "Meena K")
+public_dal = share(asha, dal, "Asha K", film=True)
+rate(tobi, public_dal, "Tobi", 5, "I stopped the onions too early the first time. The second time I trusted her, and she was right.")
+rate(ngozi, public_dal, "Ngozi's kitchen", 4, "Lovely. I added a little more turmeric.")
+rate(ravi, public_jollof, "Ravi", 5, "The bottom really is the best part.")
+tobi.post(f"/api/social/{public_dal}/save")
+ravi.post(f"/api/social/{public_jollof}/save")
+
 print("The Kapoor family is ready. Open each link in its own private window:")
 for m in ravi.get("/api/family")["members"]:
     note = " (runs the family)" if m["organiser"] else ""
     print(f"  {m['name']}{note}: {ravi.post(f'/api/members/{m['id']}/invite', {'sign_out_devices': False})['link']}")
+print(f"Two of their recipes are public, beside one from another family: {URL}/recipes")

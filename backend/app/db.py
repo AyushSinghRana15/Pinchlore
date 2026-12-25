@@ -42,6 +42,14 @@ class Database:
             yield conn
 
     @asynccontextmanager
+    async def anyone(self, family_id: UUID | None) -> AsyncIterator[AsyncConnection]:
+        """For public recipes: a visitor who isn't signed in sees only what was shared."""
+        async with self.engine.begin() as conn:
+            if family_id:
+                await use_family(conn, family_id)
+            yield conn
+
+    @asynccontextmanager
     async def token(self, token_hash: str) -> AsyncIterator[AsyncConnection]:
         """A transaction that can only see the one invite or session matching this token."""
         async with self.engine.begin() as conn:

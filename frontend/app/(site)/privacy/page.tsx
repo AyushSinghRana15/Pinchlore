@@ -5,6 +5,8 @@ export const metadata: Metadata = { title: "Privacy", description: "Who can see 
 const SEES: [string, string][] = [
   ["Your chat with Pip", "Only you. Answers you give about your own dish join its recipe"],
   ["A finished recipe and its video", "Everyone in your family"],
+  ["A recipe you make Social", "Anyone on the internet, under the public name you choose. The picture and video only if you add them"],
+  ["A rating or comment you post", "Anyone on the internet, under your public name"],
   ["A recipe that isn't finished", "Only the person teaching it"],
   ["A video of your own try", "Only you, until you ask about it. Then the person who taught the dish sees it too"],
   ["Your voice messages", "Only you can play them. If one answers a question about your dish, the words join its recipe"],
@@ -20,6 +22,11 @@ const PARTS: [string, string[]][] = [
     "There are no ads and no visitor tracking on these pages or in the app.",
     "Notifications only say that there's a message, never what it says.",
     "Technical records used to fix problems hold ids and timings, not your words.",
+  ]],
+  ["Sharing with everyone", [
+    "Every recipe starts as Family. Only the person who taught it can make it Social, and they see exactly what will be public first.",
+    "Your family's name, your chats and your family's tries are never shared. An answer you gave Pip is shared only if it became part of the recipe.",
+    "Making it Family again removes the public copy, its ratings and its video. Copies other people made or saved elsewhere can't be taken back.",
   ]],
   ["Deleting", [
     "The person who taught a recipe can delete it, with its videos and history.",

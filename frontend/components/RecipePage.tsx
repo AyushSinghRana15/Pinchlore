@@ -5,6 +5,7 @@ import { fetchRecipe, seen } from "@/lib/recipes";
 import { turn } from "@/lib/turn";
 import { GuideEditor } from "./GuideEditor";
 import { Clip } from "./Clip";
+import { Sharing } from "./social/Sharing";
 import { VideoButton } from "./VideoButton";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -111,6 +112,7 @@ export function RecipePage({ id, family, news, refresh }: { id: string; family: 
 
       </div>
       </div>
+      {!old && <Sharing recipe={recipe} family={family} onChange={load} />}
       <details>
         <summary>How this recipe came together</summary>
         <ul className="history">{recipe.versions.map((v) => <li key={v.id}><button className="quiet" onClick={() => void showVersion(v.id)}>{day(v.created_at)}</button> {v.reason}</li>)}</ul>

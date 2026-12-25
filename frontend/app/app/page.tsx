@@ -7,8 +7,11 @@ import { Library } from "@/components/Library";
 import { Manage } from "@/components/Manage";
 import { People } from "@/components/People";
 import { RecipePage } from "@/components/RecipePage";
+import { Discover } from "@/components/social/Discover";
+import { SharedRecipe } from "@/components/social/SharedRecipe";
 import { Rail } from "@/components/Rail";
 import { api, timezone, type Family, type Message, OFFLINE, problem } from "@/lib/api";
+import { IN_APP } from "@/lib/social";
 import { remember } from "@/lib/here";
 import { fetchRecipe, seen } from "@/lib/recipes";
 import { turn, within } from "@/lib/turn";
@@ -17,6 +20,7 @@ const TABS = [
   ["", "Home", "M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6"],
   ["chat", "Chat", "M4 5h16v11H9l-5 4z"],
   ["recipes", "Recipes", "M3 10h18v4a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM8 6V3M12 6V3M16 6V3"],
+  ["discover", "Discover", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z"],
   ["family", "Family", "M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 11a3 3 0 1 0-1-5.8M17.5 14.2c2.7.5 4.5 2.5 4.5 5.8"],
   ["manage", "Manage", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"],
 ] as const;
@@ -76,7 +80,8 @@ export default function Space() {
 
   const recipe = page.startsWith("recipe/") ? page.slice(7) : null;
   const me = family.members.find((m) => m.id === family.me)!;
-  const tab: Tab = recipe || page === "recipes" ? "recipes" : page === "account" ? page : TABS.find(([to]) => to === page && (to !== "manage" || me.organiser))?.[0] ?? "";
+  const dish = page.startsWith("dish/") ? page.slice(5) : null, cook = page.startsWith("cook/") ? page.slice(5) : undefined;
+  const tab: Tab = dish || cook ? "discover" : recipe || page === "recipes" ? "recipes" : page === "account" ? page : TABS.find(([to]) => to === page && (to !== "manage" || me.organiser))?.[0] ?? "";
   const news = messages.at(-1)?.id;
   return (
     <div className="app">
@@ -97,6 +102,8 @@ export default function Space() {
         {error && <p className="error notice" role="alert">{error}</p>}
         {recipe ? <RecipePage key={recipe} id={recipe} family={family} news={news} refresh={refresh} />
           : tab === "recipes" ? <Library news={news} />
+          : dish ? <div className="scroll"><SharedRecipe key={dish} id={dish} places={IN_APP} /></div>
+          : tab === "discover" ? <div className="scroll"><Discover key={cook} places={IN_APP} signedIn cook={cook} /></div>
           : tab === "family" ? <People family={family} />
           : tab === "manage" ? <Manage family={family} news={news} refresh={refresh} onSignOut={() => setStatus("out")} />
           : tab === "account" ? <Account family={family} refresh={refresh} onSignOut={() => setStatus("out")} />

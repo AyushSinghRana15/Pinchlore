@@ -67,7 +67,7 @@ export default function Home() {
       <section className="band own">
         <div>
           <h2>Your family&apos;s space is only your family&apos;s</h2>
-          <p>There are no public profiles and nothing to browse. People join with a personal link that works once. Every recipe can be deleted by the person who taught it.</p>
+          <p>People join with a personal link that works once. A recipe stays in the family unless the person who taught it decides to share it, and they can take it back or delete it.</p>
           <a className="plain" href="/privacy">What happens to your videos</a>
         </div>
         <div className="last">
