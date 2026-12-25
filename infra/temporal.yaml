@@ -1,0 +1,3 @@
+# Temporal's changeable settings. The defaults are fine for one server.
+limit.maxIDLength:
+  - value: 255

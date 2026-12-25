@@ -5,7 +5,7 @@
 
 Every family has dishes that live in one person's hands. Pinchlore is a private AI helper that collects them: it asks the relative who makes the dish for a video, asks about the parts they forgot to mention, and saves the whole process for the family.
 
-> **Work in progress.** You can start a family, invite relatives and send messages today. The agent's replies, video and recipes are next. See [what works today](#what-works-today).
+> **Work in progress.** The agent already carries a request between relatives, with scripted replies. Video, AI and the recipe screens are being added. See [what works today](#what-works-today).
 
 ## How a recipe travels
 
@@ -46,6 +46,10 @@ Pinchlore/
 ├── backend/                 Rules and data (FastAPI, Postgres)
 │   ├── app/
 │   │   ├── main.py          Families, invites and chat
+│   │   ├── agent.py         What the agent does, one step at a time
+│   │   ├── workflows.py     Order, waiting for days, retries
+│   │   ├── brain.py         What the AI is asked, and what it may answer
+│   │   ├── relay.py         Hands new events to the workflows
 │   │   ├── auth.py          Invite links and sign-in sessions
 │   │   ├── db.py            Opens the database for one family at a time
 │   │   ├── live.py          Tells open screens when something changed
@@ -70,9 +74,9 @@ Pinchlore/
 | Invites, sign-in, private messages, live updates | Built and tested |
 | Web app that works on phones | Built, checked by hand |
 | Everything running together in Docker | Built, on one computer |
-| Asking, follow-ups and recipe library | Prototype only, with scripted replies |
-| Agent replies and workflows that wait days (Temporal) | Next |
-| Video, speech and AI | Planned |
+| Requests, follow-up questions, reminders, waiting for days (Temporal) | Built and tested, with scripted replies |
+| Video, speech and AI | In progress |
+| Recipe library screens | In progress |
 | Deployment and monitoring | Planned |
 
 ## Try it
@@ -84,7 +88,7 @@ npm run setup
 docker compose up --build -d --wait
 ```
 
-Open http://localhost:4310, start a family and make an invite link. To be two people at once, open the invite in a private window. Pip, the family's helper, doesn't reply yet. To stop the app, run `docker compose down`; your data is kept.
+Open http://localhost:4310, start a family and make an invite link. To be two people at once, open the invite in a private window. Pip, the family's helper, asks the relative, follows up and shares the recipe. For now its replies are scripted. To stop the app, run `docker compose down`; your data is kept.
 
 **The prototype** shows the whole journey, with scripted replies. It needs Node 24 or newer, and FFmpeg.
 

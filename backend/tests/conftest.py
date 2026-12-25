@@ -1,3 +1,4 @@
+import asyncio
 import os
 import socket
 import threading
@@ -18,7 +19,7 @@ def pg() -> Iterator[dict]:
     with PostgresContainer("postgres:18-alpine", username="postgres", password="owner", dbname="pinchlore") as c:
         env = {
             "DB_HOST": c.get_container_host_ip(), "DB_PORT": str(c.get_exposed_port(5432)),
-            "DB_OWNER_PASSWORD": "owner", "DB_APP_PASSWORD": "it's a test", "PUBLIC_URL": ORIGIN,
+            "DB_OWNER_PASSWORD": "owner", "DB_APP_PASSWORD": "it's a test", "DB_RELAY_PASSWORD": "relay", "PUBLIC_URL": ORIGIN,
         }
         os.environ.update(env)
         from app.config import settings
@@ -61,6 +62,79 @@ def server(pg) -> Iterator[str]:
     yield f"http://127.0.0.1:{port}"
     srv.should_exit = True
     thread.join()
+
+
+class Agents:
+    """A real worker and relay, with a Temporal test server that can skip through days."""
+
+    def __init__(self) -> None:
+        self.loop = asyncio.new_event_loop()
+        self.ready, self.stopping = threading.Event(), asyncio.Event()
+        self.error: BaseException | None = None
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+        assert self.ready.wait(90) and not self.error, self.error
+
+    def _run(self) -> None:
+        try:
+            self.loop.run_until_complete(self._serve())
+        except BaseException as error:
+            self.error = error
+            self.ready.set()
+            raise
+
+    async def _serve(self) -> None:
+        from temporalio.testing import WorkflowEnvironment
+
+        from app.brain import ScriptedBrain
+        from app.config import settings
+        from app.worker import serve
+
+        self.brain = ScriptedBrain()
+        async with await WorkflowEnvironment.start_time_skipping() as self.env:
+            async with serve(settings(), self.env.client, self.brain):
+                self.ready.set()
+                await self.stopping.wait()
+
+    def skip(self, **time: float) -> None:
+        from datetime import timedelta
+
+        asyncio.run_coroutine_threadsafe(self.env.sleep(timedelta(**time)), self.loop).result(60)
+
+    def histories(self, member_id: str) -> str:
+        """Everything Temporal remembers about requests to this member, with payloads decoded."""
+        import base64
+        import re
+
+        async def read() -> str:
+            found = ""
+            async for w in self._ids(member_id):
+                found += (await self.env.client.get_workflow_handle(w).fetch_history()).to_json()
+            return found
+
+        raw = asyncio.run_coroutine_threadsafe(read(), self.loop).result(30)
+        packed = re.findall(r'"data": ?"([A-Za-z0-9+/=]+)"', raw)
+        return raw + " ".join(base64.b64decode(p).decode(errors="ignore") for p in packed)
+
+    async def _ids(self, member_id: str):
+        inbox = f"inbox-{member_id}"
+        history = await self.env.client.get_workflow_handle(inbox).fetch_history()
+        yield inbox
+        yield f"chat-{member_id}"
+        for e in history.events:
+            if e.HasField("child_workflow_execution_started_event_attributes"):
+                yield e.child_workflow_execution_started_event_attributes.workflow_execution.workflow_id
+
+    def stop(self) -> None:
+        self.loop.call_soon_threadsafe(self.stopping.set)
+        self.thread.join(20)
+
+
+@pytest.fixture(scope="session")
+def agents(server) -> Iterator[Agents]:
+    a = Agents()
+    yield a
+    a.stop()
 
 
 @pytest.fixture

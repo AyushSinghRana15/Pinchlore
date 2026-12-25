@@ -22,7 +22,7 @@ services:
     image: pinchlore-api
     command: ["python", "-m", "app.migrate"]
     environment: { DB_HOST: db }
-    secrets: [db_owner_password, db_app_password]
+    secrets: [db_owner_password, db_app_password, db_relay_password, db_temporal_password]
     networks: [data]
     depends_on: { db: { condition: service_healthy } }
 
@@ -32,6 +32,7 @@ services:
     environment:
       DB_HOST: db
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4310}
+      AI_MODE: ${AI_MODE:-scripted}
     secrets: [db_app_password]
     networks: [data, front]
     depends_on: { migrate: { condition: service_completed_successfully } }
@@ -41,6 +42,50 @@ services:
       timeout: 5s
       retries: 12
     restart: unless-stopped
+
+  # The agent: understands messages, follows up and writes recipes. Not reachable from outside.
+  agent:
+    image: pinchlore-api
+    build: backend
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DB_HOST: db
+      TEMPORAL_ADDRESS: temporal:7233
+      AI_MODE: ${AI_MODE:-scripted}
+    secrets: [db_app_password, db_relay_password]
+    networks: [data, front]
+    depends_on: { migrate: { condition: service_completed_successfully }, temporal-namespace: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  temporal-schema:
+    image: temporalio/admin-tools:1.33.0
+    entrypoint: ["sh", "/setup.sh", "schema"]
+    secrets: [db_temporal_password]
+    volumes: ["./infra/temporal.sh:/setup.sh:ro"]
+    networks: [data]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  temporal:
+    image: temporalio/server:1.33.0
+    command: ["sh", "-c", "POSTGRES_PWD=$$(cat /run/secrets/db_temporal_password) exec /etc/temporal/entrypoint.sh"]
+    environment: { DB: postgres12, DB_PORT: 5432, POSTGRES_USER: temporal, POSTGRES_SEEDS: db, BIND_ON_IP: 0.0.0.0, LOG_LEVEL: warn, DYNAMIC_CONFIG_FILE_PATH: /settings.yaml }
+    secrets: [db_temporal_password]
+    volumes: ["./infra/temporal.yaml:/settings.yaml:ro"]
+    networks: [data]
+    depends_on: { temporal-schema: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "7233"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+    restart: unless-stopped
+
+  temporal-namespace:
+    image: temporalio/admin-tools:1.33.0
+    entrypoint: ["sh", "/setup.sh", "namespace"]
+    volumes: ["./infra/temporal.sh:/setup.sh:ro"]
+    networks: [data]
+    depends_on: { temporal: { condition: service_healthy } }
 
   frontend:
     build: frontend
@@ -67,3 +112,5 @@ volumes:
 secrets:
   db_owner_password: { file: infra/secrets/db_owner_password }
   db_app_password: { file: infra/secrets/db_app_password }
+  db_relay_password: { file: infra/secrets/db_relay_password }
+  db_temporal_password: { file: infra/secrets/db_temporal_password }

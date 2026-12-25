@@ -5,7 +5,7 @@
     "dev": "next dev",
     "build": "next build",
     "check": "tsc --noEmit",
-    "types": "cd ../backend && uv run --frozen python -c \"import json; from app.main import app; print(json.dumps(app.openapi()))\" > ../frontend/openapi.json && cd ../frontend && openapi-typescript openapi.json -o lib/schema.d.ts"
+    "types": "sh ../scripts/types.sh"
   },
   "dependencies": {
     "next": "^16.5.3",

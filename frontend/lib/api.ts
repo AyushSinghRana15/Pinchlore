@@ -16,3 +16,5 @@ export function problem(error: unknown): string {
   return "Something went wrong. Check your connection and try again.";
 }
 export const OFFLINE = "Can't reach Pinchlore. Check your connection and try again.";
+
+export const timezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";

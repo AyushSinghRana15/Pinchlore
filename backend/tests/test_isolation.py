@@ -6,6 +6,8 @@ import psycopg
 import pytest
 
 TABLES = ["families", "members", "invites", "sessions", "messages"]
+LATER_TABLES = ["recipes", "requests", "request_askers", "recordings", "questions", "recipe_versions", "push_subscriptions",
+                "ai_calls", "outbox"]
 
 
 def as_family(db, family_id):
@@ -29,7 +31,7 @@ def test_every_table_is_locked(owner_db):
     """Catches a future table added without row security."""
     rows = owner_db.execute("""SELECT relname, relrowsecurity AND relforcerowsecurity FROM pg_class
         WHERE relkind IN ('r', 'p') AND relnamespace = 'public'::regnamespace AND relname <> 'alembic_version'""").fetchall()
-    assert {r[0] for r in rows} >= set(TABLES)
+    assert {r[0] for r in rows} == set(TABLES + LATER_TABLES), "add new tables to these tests"
     assert [r[0] for r in rows if not r[1]] == []
     role = owner_db.execute("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = 'pinchlore_app'").fetchone()
     assert role == (False, False)
@@ -71,3 +73,38 @@ def test_a_token_shows_only_its_own_row(app_db):
     assert app_db.execute("UPDATE sessions SET expires_at = now()").rowcount == 0
     app_db.commit()
     assert app_db.execute("SELECT count(*) FROM sessions").fetchone() == (0,), "the setting ends with the transaction"
+
+
+def test_recipes_stay_in_the_family(app_db):
+    one, member = make(app_db)
+    two, stranger = make(app_db)
+    as_family(app_db, one)
+    recipe = app_db.execute("INSERT INTO recipes (family_id, teacher_id, dish) VALUES (%s, %s, 'dal') RETURNING id",
+                            [one, member]).fetchone()[0]
+    app_db.execute("INSERT INTO recipe_versions (family_id, recipe_id, guide, reason) VALUES (%s, %s, '{}', 'x')", [one, recipe])
+    app_db.commit()
+    as_family(app_db, two)
+    for table in ("recipes", "recipe_versions"):
+        assert app_db.execute(f"SELECT count(*) FROM {table}").fetchone() == (0,)
+    assert app_db.execute("UPDATE recipes SET dish = 'stolen' WHERE id = %s", [recipe]).rowcount == 0
+    assert app_db.execute("DELETE FROM recipes WHERE id = %s", [recipe]).rowcount == 0
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        app_db.execute("INSERT INTO recordings (family_id, member_id, recipe_id, kind, size) VALUES (%s, %s, %s, 'attempt', 1)",
+                       [two, stranger, recipe])
+
+
+def test_the_relay_sees_ids_and_nothing_else(pg, app_db):
+    one, member = make(app_db)
+    two, _ = make(app_db)
+    as_family(app_db, one)
+    app_db.execute("INSERT INTO outbox (family_id, member_id, kind) VALUES (%s, %s, 'push')", [one, member])
+    app_db.commit()
+    as_family(app_db, one)
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        app_db.execute("INSERT INTO outbox (family_id, kind) VALUES (%s, 'push')", [two])
+    with psycopg.connect(**pg, user="pinchlore_relay", password="relay", autocommit=True) as relay:
+        assert relay.execute("SELECT count(*) FROM outbox WHERE family_id = %s", [one]).fetchone() == (1,)
+        for table in set(TABLES + LATER_TABLES) - {"outbox"}:
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                relay.execute(f"SELECT 1 FROM {table}")
+        relay.execute("DELETE FROM outbox")

@@ -1,6 +1,6 @@
 "use client";
 import { type FormEvent, useState } from "react";
-import { api, OFFLINE, problem } from "@/lib/api";
+import { api, OFFLINE, problem, timezone } from "@/lib/api";
 import { PersonFields, readPerson } from "./PersonFields";
 
 export function StartFamily({ onDone }: { onDone: () => void }) {
@@ -12,7 +12,7 @@ export function StartFamily({ onDone }: { onDone: () => void }) {
     const form = new FormData(event.currentTarget);
     setBusy(true); setError("");
     try {
-      const { error } = await api.POST("/api/families", { body: { family_name: String(form.get("family")).trim(), you: readPerson(form) } });
+      const { error } = await api.POST("/api/families", { body: { family_name: String(form.get("family")).trim(), you: { ...readPerson(form), timezone: timezone() } } });
       if (error) setError(problem(error)); else onDone();
     } catch { setError(OFFLINE); }
     setBusy(false);

@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,6 +19,11 @@ class Settings(BaseSettings):
     db_owner: str = "postgres"
     db_owner_password: SecretStr = SecretStr("")
     db_app_password: SecretStr = SecretStr("")
+    db_relay_password: SecretStr = SecretStr("")
+    db_temporal_password: SecretStr = SecretStr("")  # empty where Temporal runs somewhere else, as in tests
+    temporal_address: str = "localhost:7233"
+    # "scripted" replies are free and offline. "live" uses the AI model.
+    ai_mode: Literal["scripted", "live"] = "scripted"
     # The address people type. Used to block requests from other sites and to decide on secure cookies.
     public_url: str = "http://localhost:4310"
     agent_name: str = "Pip"

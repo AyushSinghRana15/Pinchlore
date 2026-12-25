@@ -6,10 +6,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
+from zoneinfo import available_timezones
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy import text
 
 from .auth import (
@@ -26,6 +27,7 @@ from .auth import (
 from .config import settings
 from .db import Database, use_family
 from .live import Live, changed
+from .outbox import emit
 
 HEARTBEAT = 25.0
 FAMILIES_PER_HOUR = 10
@@ -56,9 +58,16 @@ async def same_site_only(request: Request, call_next: Callable[[Request], Awaita
     return response
 
 
+def _known_timezone(name: str) -> str:
+    if name not in available_timezones():
+        raise ValueError("Unknown time zone")
+    return name
+
+
 Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Language = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+Timezone = Annotated[str, StringConstraints(max_length=60), AfterValidator(_known_timezone)]
 Token = Annotated[str, StringConstraints(min_length=20, max_length=200)]
 
 
@@ -68,9 +77,13 @@ class Person(BaseModel):
     language: Language = "English"
 
 
+class You(Person):
+    timezone: Timezone = "UTC"
+
+
 class NewFamily(BaseModel):
     family_name: Short
-    you: Person
+    you: You
 
 
 class Member(Person):
@@ -82,6 +95,7 @@ class Member(Person):
 class Family(BaseModel):
     name: str
     agent_name: str
+    practice: bool  # replies are scripted, not from the AI
     me: UUID
     members: list[Member]
 
@@ -109,6 +123,8 @@ class Message(BaseModel):
     id: int
     sender: Literal["member", "agent"]
     body: str
+    recipe_id: UUID | None
+    card: bool  # show the recipe with this message
     created_at: datetime
 
 
@@ -140,6 +156,7 @@ async def create_family(new: NewFamily, request: Request, response: Response, db
             {"f": family_id, "n": new.family_name, "a": agent},
         )
         member_id = await _add_member(conn, family_id, new.family_name, agent, new.you, organiser=True)
+        await conn.execute(text("UPDATE members SET timezone = :t WHERE id = :m"), {"t": new.you.timezone, "m": member_id})
         await start_session(conn, response, family_id, member_id)
 
 
@@ -175,9 +192,20 @@ async def get_family(me: SignedIn, db: Db) -> Family:
                    EXISTS (SELECT 1 FROM sessions s WHERE s.member_id = m.id) AS joined
             FROM members m ORDER BY created_at, id"""))).mappings()
         return Family(
-            name=family.name, agent_name=family.agent_name, me=me.member_id,
+            name=family.name, agent_name=family.agent_name, me=me.member_id, practice=settings().ai_mode == "scripted",
             members=[Member(**m) for m in members],
         )
+
+
+class MySettings(BaseModel):
+    timezone: Timezone
+
+
+@app.post("/api/me", status_code=204)
+async def update_me(new: MySettings, me: SignedIn, db: Db) -> None:
+    """Keeps reminders in this person's daytime."""
+    async with db.family(me.family_id) as conn:
+        await conn.execute(text("UPDATE members SET timezone = :t WHERE id = :m"), {"t": new.timezone, "m": me.member_id})
 
 
 @app.post("/api/members", status_code=201)
@@ -252,7 +280,7 @@ async def get_messages(me: SignedIn, db: Db, after: int = 0) -> list[Message]:
     """The newest 200 messages in this member's own private chat."""
     async with db.family(me.family_id) as conn:
         rows = (await conn.execute(
-            text("""SELECT id, sender, body, created_at FROM messages
+            text("""SELECT id, sender, body, recipe_id, card, created_at FROM messages
                     WHERE member_id = :m AND id > :after ORDER BY id DESC LIMIT 200"""),
             {"m": me.member_id, "after": after},
         )).mappings()
@@ -268,6 +296,7 @@ async def send_message(new: NewMessage, me: SignedIn, db: Db) -> None:
                     VALUES (:f, :m, 'member', :b, :c) ON CONFLICT (member_id, client_id) DO NOTHING"""),
             {"f": me.family_id, "m": me.member_id, "b": new.body, "c": new.client_id},
         )
+        await emit(conn, me.family_id, "message", member_id=me.member_id)
         await changed(conn, me.member_id)
 
 

@@ -2,7 +2,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type Message, OFFLINE, problem } from "@/lib/api";
 
-export function Chat({ messages, agent, refresh }: { messages: Message[]; agent: string; refresh: () => Promise<void> }) {
+export function Chat({ messages, agent, practice, refresh }: { messages: Message[]; agent: string; practice: boolean; refresh: () => Promise<void> }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export function Chat({ messages, agent, refresh }: { messages: Message[]; agent:
     <>
       <div className="scroll" aria-live="polite">
         {messages.map((m) => <div key={m.id} className={`bubble ${m.sender}`}>{m.body}</div>)}
-        <p className="soft">{agent} can&apos;t reply yet. That&apos;s being built next.</p>
+        {practice && <p className="soft">Practice mode: {agent}&apos;s replies are scripted, not from the AI.</p>}
         <div ref={end} />
       </div>
       {error && <p className="error notice" role="alert">{error}</p>}

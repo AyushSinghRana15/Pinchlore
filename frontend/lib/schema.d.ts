@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Me
+         * @description Keeps reminders in this person's daytime.
+         */
+        post: operations["update_me_api_me_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members": {
         parameters: {
             query?: never;
@@ -191,6 +211,8 @@ export interface components {
             name: string;
             /** Agent Name */
             agent_name: string;
+            /** Practice */
+            practice: boolean;
             /**
              * Me
              * Format: uuid
@@ -261,17 +283,26 @@ export interface components {
             sender: "member" | "agent";
             /** Body */
             body: string;
+            /** Recipe Id */
+            recipe_id: string | null;
+            /** Card */
+            card: boolean;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
         };
+        /** MySettings */
+        MySettings: {
+            /** Timezone */
+            timezone: string;
+        };
         /** NewFamily */
         NewFamily: {
             /** Family Name */
             family_name: string;
-            you: components["schemas"]["Person"];
+            you: components["schemas"]["You"];
         };
         /** NewMessage */
         NewMessage: {
@@ -318,6 +349,26 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** You */
+        You: {
+            /** Name */
+            name: string;
+            /**
+             * Relation
+             * @default
+             */
+            relation: string;
+            /**
+             * Language
+             * @default English
+             */
+            language: string;
+            /**
+             * Timezone
+             * @default UTC
+             */
+            timezone: string;
         };
     };
     responses: never;
@@ -399,6 +450,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Family"];
+                };
+            };
+        };
+    };
+    update_me_api_me_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,0 +1,59 @@
+"""Fixed wording. Each language is translated once, as templates, so no family details are sent."""
+
+import logging
+import string
+
+from .brain import Brain
+
+log = logging.getLogger(__name__)
+
+ENGLISH = {
+    "ask_video": "{names} would love to learn your {dish}. Next time you make it, could you film it and send it to me here? "
+                 "Just your hands and the pan is fine, and talk as you go if you like. You can also tell me in words. "
+                 "If you'd rather not, that's fine too.",
+    "ask_video_self": "I'd love to save your {dish}. Next time you make it, film it and send it to me here, or tell me in words.",
+    "will_ask": "Lovely choice. I'll ask {name} and send you the recipe when it's ready.",
+    "already_asked": "I've already asked {name} about {dish}. I'll send it to you too.",
+    "have_it": "We already have this one. Here's {title}.",
+    "video_received": "Got it, thank you. Let me watch it properly.",
+    "saved": "That's everything, thank you. {title} is saved in the family library. Please check I got it right.",
+    "ready": "{name} shared it! Here's {title}.",
+    "declined": "Of course, no problem at all.",
+    "declined_asker": "{name} would rather not share {dish} right now.",
+    "declined_question": "{name} would rather not answer that one, so I've left the recipe as it is.",
+    "thanks_answer": "Thank you. I've told {name} and added it to the recipe.",
+    "answer": "{name} answered: “{answer}” I've added it to the recipe.",
+    "not_in_recipe": "That isn't in the recipe yet. You can add it by editing the recipe.",
+    "passing_on": "The recipe doesn't say, so I'll ask {name} and let you know.",
+    "remind_video": "No hurry, just a reminder about your {dish} video. I won't ask again.",
+    "remind_question": "Whenever you have a minute, I still have one question about your {dish}.",
+    "expired": "{name} hasn't had the chance to help with {dish} yet. You can ask me again any time.",
+    "trouble": "I'm having trouble at the moment. I've kept what you sent and I'll keep trying.",
+    "bad_video": "I couldn't open that file as a video. Could you try sending it again?",
+    "long_video": "That video is over {minutes} minutes. Could you send a shorter one?",
+    "bad_voice": "I couldn't make out that voice message. Could you try again, or type it?",
+}
+
+
+def fields(template: str) -> set[str]:
+    return {name for _, name, _, _ in string.Formatter().parse(template) if name}
+
+
+class Phrasebook:
+    def __init__(self, brain: Brain) -> None:
+        self._brain = brain
+        self._books: dict[str, dict[str, str]] = {"english": ENGLISH}
+
+    async def load(self, languages: set[str]) -> None:
+        for language in {x.strip().lower() for x in languages} - self._books.keys():
+            try:
+                found = await self._brain.translate(ENGLISH, language)
+                # A translation that lost a placeholder would drop a name or dish: keep the English line.
+                self._books[language] = {
+                    k: found[k] if k in found and fields(found[k]) == fields(v) else v for k, v in ENGLISH.items()
+                }
+            except Exception as error:  # noqa: BLE001 - English is better than silence
+                log.warning("Could not translate the fixed wording: %s", type(error).__name__)
+
+    def say(self, language: str, key: str, **values: object) -> str:
+        return self._books.get(language.strip().lower(), ENGLISH)[key].format(**values)

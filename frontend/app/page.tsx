@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Chat } from "@/components/Chat";
 import { People } from "@/components/People";
 import { StartFamily } from "@/components/StartFamily";
-import { api, type Family, type Message, OFFLINE, problem } from "@/lib/api";
+import { api, timezone, type Family, type Message, OFFLINE, problem } from "@/lib/api";
 
 type Status = "loading" | "out" | "in" | "failed";
 
@@ -28,6 +28,8 @@ export default function Home() {
 
   useEffect(() => { void refresh(); }, [refresh]);
   const signedIn = status === "in";
+  // Keeps reminders in this person's daytime, wherever they are.
+  useEffect(() => { if (signedIn) api.POST("/api/me", { body: { timezone: timezone() } }).catch(() => {}); }, [signedIn]);
   useEffect(() => {
     if (!signedIn) return;
     const events = new EventSource("/api/events");
@@ -52,7 +54,7 @@ export default function Home() {
       </header>
       {error && <p className="error notice" role="alert">{error}</p>}
       {tab === "chat"
-        ? <Chat messages={messages} agent={family.agent_name} refresh={refresh} />
+        ? <Chat messages={messages} agent={family.agent_name} practice={family.practice} refresh={refresh} />
         : <People family={family} refresh={refresh} onSignOut={() => { setFamily(null); setMessages([]); setStatus("out"); }} />}
     </div>
   );
