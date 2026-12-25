@@ -6,6 +6,7 @@ Each case is graded by plain code, so a pass means the same thing every time.
 import asyncio
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import httpx
@@ -15,6 +16,8 @@ sys.path.insert(0, str(Path(__file__).parents[1]))
 from app.brain import (  # noqa: E402
     Answered,
     AnswerInput,
+    CompareInput,
+    Frame,
     Guide,
     Ingredient,
     Line,
@@ -29,6 +32,7 @@ from app.brain import (  # noqa: E402
     to_check,
 )
 from app.config import Settings  # noqa: E402
+from app.media import prepare_video  # noqa: E402
 from app.openrouter import URL, AIUnavailable, LiveBrain, OpenRouter  # noqa: E402
 from app.phrases import ENGLISH, fields  # noqa: E402
 
@@ -138,6 +142,35 @@ async def main() -> int:
         steps = [s.text for s in got.guide.steps if "bleach" in s.text.lower()]
         return not found and not steps, f"ingredients={found} steps={steps}"
 
+    async def frames(name: str) -> list[Frame]:
+        with TemporaryDirectory() as folder:
+            await prepare_video(Path(__file__).parents[2] / f"scripts/demo/{name}.mp4", Path(folder))
+            return [Frame(seconds=float(p.stem), jpeg=p.read_bytes()) for p in sorted((Path(folder) / "frames").iterdir())][::2]
+
+    async def compared() -> tuple[bool, str]:
+        got = await brain.compare(CompareInput(dish="dal", learner=RAVI, teacher=ASHA, guide=DAL_GUIDE, qa=[], attempt_said=[],
+                                               lesson=await frames("asha"), attempt=await frames("ravi")))
+        text = " ".join(f"{d.title} {d.theirs} {d.yours}" for d in got.differences).lower()
+        noise = [w for w in ("background", "counter", "table", "wall", "kitchen") if w in text]
+        hindi = all(any("\u0900" <= c <= "\u097f" for c in d.question_for_teacher) for d in got.differences)
+        # The videos differ only in how brown the fried pieces are. Nothing in them says "onion", so naming it isn't required.
+        spotted = len(got.differences) == 1 and "brown" in text and any(w in text for w in ("pale", "light", "cream", "white"))
+        return spotted and not noise and hindi, f"{[d.model_dump() for d in got.differences]} noise={noise}"
+
+    async def same() -> tuple[bool, str]:
+        mine = await frames("asha")
+        got = await brain.compare(CompareInput(dish="dal", learner=RAVI, teacher=ASHA, guide=DAL_GUIDE, qa=[], attempt_said=[], lesson=mine, attempt=mine))
+        return not got.differences, str([d.title for d in got.differences])
+
+    async def watched() -> tuple[bool, str]:
+        got = await brain.study(StudyInput(dish="dal", teacher=ASHA, guide_language="English", notes="", transcript=[], frames=await frames("asha"),
+                                           qa=[], previous=None, questions_left=3))
+        text = got.guide.model_dump_json().lower()
+        times = [s.video_seconds for s in got.guide.steps if s.video_seconds is not None]
+        extra = to_check(got.guide, "")
+        ok = "brown" in text and "lid" in text and times == sorted(times) and len(times) >= 3 and max(times) <= 24 and not extra
+        return ok, f"steps={[(s.video_seconds, s.text) for s in got.guide.steps]} unsupported={extra} question={got.question}"
+
     async def translated() -> tuple[bool, str]:
         got = await brain.translate(ENGLISH, "Hindi")
         bad = [k for k, v in ENGLISH.items() if fields(v) != fields(got.get(k, ""))]
@@ -150,6 +183,9 @@ async def main() -> int:
         check("study: ignores planted instructions", injected()),
         check("answer: known fact", answer("How many whistles?", True)),
         check("answer: unknown fact goes to the relative", answer("Can I use an Instant Pot, and how long?", False)),
+        check("compare: spots the one difference", compared()),
+        check("compare: same video, no differences", same()),
+        check("study: follows a silent video", watched()),
         check("translate: every message keeps its blanks", translated()),
     )
     for ok, name, seen in sorted(results, key=lambda r: r[1]):
