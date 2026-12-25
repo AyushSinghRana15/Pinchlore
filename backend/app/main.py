@@ -1,6 +1,4 @@
 import asyncio
-import time
-from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -13,7 +11,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy import text
 
-from . import library, push, telemetry, uploads
+from . import accounts, admin, library, push, telemetry, uploads
 from .auth import (
     Db,
     Me,
@@ -27,10 +25,11 @@ from .auth import (
 )
 from .config import settings
 from .db import Database, one, rows, run, the, use_family
+from .limits import Limiter, address
 from .live import Live, changed
 from .media import Storage
+from .members import Farewell, Person, Short, add_member, agent_says, remove_member, update_person
 from .outbox import emit
-from .phrases import ENGLISH
 
 HEARTBEAT = 25.0
 FAMILIES_PER_HOUR = 10
@@ -41,7 +40,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.db = Database(settings())
     app.state.live = Live(settings())
     app.state.storage = Storage(settings().media_root)
-    app.state.created = defaultdict(deque)
+    app.state.limiter = Limiter()
     app.state.live.start()
     yield
     await app.state.live.stop()
@@ -53,6 +52,8 @@ app = FastAPI(title="Pinchlore API", version="0.1.0", lifespan=lifespan, docs_ur
 
 telemetry.start("api", settings().otel_exporter_otlp_endpoint)
 telemetry.watch(app)
+app.include_router(accounts.router)
+app.include_router(admin.router)
 app.include_router(uploads.router)
 app.include_router(library.router)
 app.include_router(push.router)
@@ -75,17 +76,9 @@ def _known_timezone(name: str) -> str:
     return name
 
 
-Short = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-Language = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Body = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 Timezone = Annotated[str, StringConstraints(max_length=60), AfterValidator(_known_timezone)]
 Token = Annotated[str, StringConstraints(min_length=20, max_length=200)]
-
-
-class Person(BaseModel):
-    name: Short
-    relation: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
-    language: Language = "English"
 
 
 class You(Person):
@@ -95,6 +88,7 @@ class You(Person):
 class NewFamily(BaseModel):
     family_name: Short
     you: You
+    login: accounts.NewLogin | None = None  # so the organiser can always get back in
 
 
 class Member(Person):
@@ -169,13 +163,9 @@ async def health(db: Db) -> dict[str, str]:
 
 @app.post("/api/families", status_code=201)
 async def create_family(new: NewFamily, request: Request, response: Response, db: Db) -> None:
-    recent: deque[float] = request.app.state.created[request.client.host if request.client else ""]
-    now = time.monotonic()
-    while recent and recent[0] < now - 3600:
-        recent.popleft()
-    if len(recent) >= FAMILIES_PER_HOUR:
+    if not request.app.state.limiter.allow("new family", address(request), FAMILIES_PER_HOUR, 3600):
         raise HTTPException(429, "Too many new families from here. Try again in an hour.")
-    recent.append(now)
+    ready = await accounts.check(new.login) if new.login else None
     family_id = uuid4()
     async with db.family(family_id) as conn:
         agent = settings().agent_name
@@ -183,31 +173,11 @@ async def create_family(new: NewFamily, request: Request, response: Response, db
             text("INSERT INTO families (id, name, agent_name) VALUES (:f, :n, :a)"),
             {"f": family_id, "n": new.family_name, "a": agent},
         )
-        member_id = await _add_member(conn, family_id, new.family_name, agent, new.you, organiser=True)
+        member_id = await add_member(conn, family_id, new.family_name, agent, new.you, organiser=True)
         await conn.execute(text("UPDATE members SET timezone = :t WHERE id = :m"), {"t": new.you.timezone, "m": member_id})
-        await start_session(conn, response, family_id, member_id)
-
-
-async def _add_member(conn, family_id: UUID, family: str, agent: str, p: Person, *, organiser: bool) -> UUID:  # type: ignore[no-untyped-def]
-    member_id = uuid4()
-    await conn.execute(
-        text("""INSERT INTO members (id, family_id, name, relation, language, organiser)
-                VALUES (:m, :f, :n, :r, :l, :o)"""),
-        {"m": member_id, "f": family_id, "n": p.name, "r": p.relation, "l": p.language, "o": organiser},
-    )
-    if p.language.lower() == "english":
-        await _agent_says(conn, family_id, member_id, ENGLISH["welcome"].format(name=p.name, agent=agent, family=family))
-    else:  # the agent welcomes them in their own language
-        await emit(conn, family_id, "message", member_id=member_id)
-    return member_id
-
-
-async def _agent_says(conn, family_id: UUID, member_id: UUID, body: str) -> None:  # type: ignore[no-untyped-def]
-    await conn.execute(
-        text("INSERT INTO messages (family_id, member_id, sender, body) VALUES (:f, :m, 'agent', :b)"),
-        {"f": family_id, "m": member_id, "b": body},
-    )
-    await changed(conn, member_id)
+        if ready:
+            await accounts.save_password(conn, family_id, member_id, ready)
+        await start_session(conn, response, family_id, member_id, "start")
 
 
 @app.get("/api/family")
@@ -216,7 +186,8 @@ async def get_family(me: SignedIn, db: Db) -> Family:
         family = (await conn.execute(text("SELECT name, agent_name FROM families"))).one()
         members = (await conn.execute(text("""
             SELECT id, name, relation, language, organiser,
-                   EXISTS (SELECT 1 FROM sessions s WHERE s.member_id = m.id) AS joined
+                   m.organiser OR EXISTS (SELECT 1 FROM sessions s WHERE s.member_id = m.id)
+                       OR EXISTS (SELECT 1 FROM invites i WHERE i.member_id = m.id AND i.used_at IS NOT NULL) AS joined
             FROM members m ORDER BY created_at, id"""))).mappings()
         mine = await the(conn, "SELECT video_consent_at IS NOT NULL AS agreed FROM members WHERE id = :m", m=me.member_id)
         wanted = await one(conn, """SELECT r.id, r.dish FROM requests q JOIN recipes r ON r.id = q.recipe_id
@@ -232,10 +203,7 @@ async def get_family(me: SignedIn, db: Db) -> Family:
 class MySettings(BaseModel):
     timezone: Timezone | None = None
     agree_to_recordings: Literal[True] | None = None
-
-
-class Farewell(BaseModel):
-    name: Short  # typed by hand, to be sure
+    person: Person | None = None
 
 
 @app.post("/api/me", status_code=204)
@@ -243,6 +211,8 @@ async def update_me(new: MySettings, me: SignedIn, db: Db) -> None:
     async with db.family(me.family_id) as conn:
         if new.timezone:  # keeps reminders in this person's daytime
             await run(conn, "UPDATE members SET timezone = :t WHERE id = :m", t=new.timezone, m=me.member_id)
+        if new.person:
+            await update_person(conn, me.member_id, new.person)
         if new.agree_to_recordings:
             await run(conn, "UPDATE members SET video_consent_at = coalesce(video_consent_at, now()) WHERE id = :m", m=me.member_id)
 
@@ -251,17 +221,9 @@ async def update_me(new: MySettings, me: SignedIn, db: Db) -> None:
 async def delete_me(goodbye: Farewell, me: SignedIn, db: Db) -> None:
     """Removes this person, every recipe they taught, and all their messages and recordings."""
     if me.organiser:
-        raise HTTPException(409, "You run this family's space. You can delete the whole space instead.")
+        raise HTTPException(409, "You look after this family's space. Step down first, or delete the whole space.")
     async with db.family(me.family_id) as conn:
-        name = (await the(conn, "SELECT name FROM members WHERE id = :m", m=me.member_id)).name
-        if goodbye.name.lower() != name.lower():
-            raise HTTPException(422, "That isn't your name.")
-        for c in await rows(conn, """SELECT id FROM recordings WHERE member_id = :m
-                                     OR recipe_id IN (SELECT id FROM recipes WHERE teacher_id = :m)""", m=me.member_id):
-            await emit(conn, me.family_id, "remove", ref=c.id)
-        for q in await rows(conn, "SELECT id FROM requests WHERE teacher_id = :m AND closed_at IS NULL", m=me.member_id):
-            await emit(conn, me.family_id, "reply", ref=q.id)
-        await run(conn, "DELETE FROM members WHERE id = :m", m=me.member_id)
+        await remove_member(conn, me.family_id, me.member_id, goodbye, "That isn't your name.")
 
 
 @app.post("/api/family/delete", status_code=204)
@@ -278,10 +240,10 @@ async def delete_family(goodbye: Farewell, me: Organiser, db: Db) -> None:
 
 
 @app.post("/api/members", status_code=201)
-async def add_member(person: Person, me: Organiser, db: Db) -> Invite:
+async def invite_member(person: Person, me: Organiser, db: Db) -> Invite:
     async with db.family(me.family_id) as conn:
         family = (await conn.execute(text("SELECT name, agent_name FROM families"))).one()
-        member_id = await _add_member(conn, me.family_id, family.name, family.agent_name, person, organiser=False)
+        member_id = await add_member(conn, me.family_id, family.name, family.agent_name, person, organiser=False)
         return Invite(member_id=member_id, link=await make_invite(conn, me.family_id, member_id))
 
 
@@ -295,7 +257,7 @@ async def new_invite(member_id: UUID, options: SignOutOthers, me: Organiser, db:
         if options.sign_out_devices:
             await conn.execute(text("DELETE FROM sessions WHERE member_id = :m"), {"m": member_id})
         link = await make_invite(conn, me.family_id, member_id)
-        await _agent_says(conn, me.family_id, member_id, "The family organiser made a new sign-in link for you.")
+        await agent_says(conn, me.family_id, member_id, "The family organiser made a new sign-in link for you.")
         return Invite(member_id=member_id, link=link)
 
 
@@ -334,7 +296,7 @@ async def accept_invite(invite: InviteToken, response: Response, db: Db) -> None
         )).scalar()
         if member_id is None:
             raise HTTPException(404, EXPIRED)
-        await start_session(conn, response, family_id, member_id)
+        await start_session(conn, response, family_id, member_id, "invite")
 
 
 @app.post("/api/sign-out", status_code=204)

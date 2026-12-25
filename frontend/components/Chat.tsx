@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { api, type Family, type Message, OFFLINE, problem, recording } from "@/lib/api";
+import { type Family, type Message, OFFLINE, problem, recording } from "@/lib/api";
+import { newId, send as post } from "@/lib/send";
 import { Clip } from "./Clip";
 import { VideoButton } from "./VideoButton";
 import { VoiceButton } from "./VoiceButton";
@@ -33,7 +34,7 @@ export function Chat({ messages, family, refresh }: { messages: Message[]; famil
     if (attempt.current?.body !== body) attempt.current = { body, id: newId() };
     setBusy(true); setError("");
     try {
-      const { error } = await api.POST("/api/messages", { body: { body, client_id: attempt.current.id } });
+      const { error } = await post(body, attempt.current.id);
       if (error) setError(problem(error));
       else { attempt.current = null; setText(""); await refresh(); }
     } catch { setError(OFFLINE); }
@@ -70,12 +71,4 @@ export function Chat({ messages, family, refresh }: { messages: Message[]; famil
       </form>
     </>
   );
-}
-
-/** Works on plain HTTP too, where crypto.randomUUID is missing. */
-function newId() {
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
-  const hex = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }

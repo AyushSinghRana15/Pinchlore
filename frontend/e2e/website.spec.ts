@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const PAGES = { "/": "Learn the dish", "/how-it-works": "From her hands", "/privacy": "kitchen has a door", "/questions": "Questions people ask", "/start": "Start your family" };
+const PAGES = { "/": "Learn the dish", "/how-it-works": "From her hands", "/privacy": "kitchen has a door", "/questions": "Questions people ask", "/start": "Start your family", "/sign-in": "Welcome back" };
 
 for (const [name, width] of [["phone", 360], ["tablet", 768], ["laptop", 1366]] as const)
   test(`every page fits a ${name}`, async ({ browser }) => {
@@ -23,7 +23,19 @@ test("finding the way in", async ({ page }) => {
   await page.getByRole("banner").getByRole("link", { name: "Start your family" }).click();
   await expect(page.getByRole("button", { name: "Start our family" })).toBeVisible();
   await page.goto("/app"); // not signed in
-  await expect(page).toHaveURL(/\/start$/);
+  await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+test("Google is a choice where it's set up, and its problems are explained", async ({ page }) => {
+  await page.route("**/api/sign-in", (r) => r.fulfill({ json: { google: true } }));
+  await page.goto("/sign-in?google=unknown");
+  await expect(page.getByRole("alert").filter({ hasText: "isn't connected to a family yet" })).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+  await page.goto("/start");
+  await page.getByLabel("Google").check();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start with Google" })).toBeVisible();
 });
 
 test("comparing two pans with the keyboard", async ({ page }) => {

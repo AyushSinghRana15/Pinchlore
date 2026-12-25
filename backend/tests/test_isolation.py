@@ -6,7 +6,7 @@ import psycopg
 import pytest
 
 TABLES = ["families", "members", "invites", "sessions", "messages"]
-LATER_TABLES = ["recipes", "requests", "request_askers", "recordings", "questions", "recipe_versions", "push_subscriptions",
+LATER_TABLES = ["logins", "recipes", "requests", "request_askers", "recordings", "questions", "recipe_versions", "push_subscriptions",
                 "ai_calls", "outbox"]
 
 
@@ -73,6 +73,23 @@ def test_a_token_shows_only_its_own_row(app_db):
     assert app_db.execute("UPDATE sessions SET expires_at = now()").rowcount == 0
     app_db.commit()
     assert app_db.execute("SELECT count(*) FROM sessions").fetchone() == (0,), "the setting ends with the transaction"
+
+
+def test_an_email_or_user_id_shows_only_its_own_login(app_db):
+    one, member = make(app_db)
+    two, _ = make(app_db)
+    as_family(app_db, one)
+    app_db.execute("""INSERT INTO logins (lookup, also, family_id, member_id, kind, email, user_id, secret)
+        VALUES (%s, %s, %s, %s, 'password', 'a@b.c', 'abc', 'x')""", [f"login-{one}", f"also-{one}", one, member])
+    app_db.commit()
+    as_family(app_db, two)
+    assert app_db.execute("SELECT count(*) FROM logins").fetchone() == (0,)
+    app_db.commit()
+    for name in ("login", "also"):
+        app_db.execute("SELECT set_config('app.token_hash', %s, true)", [f"{name}-{one}"])
+        assert app_db.execute("SELECT member_id FROM logins").fetchall() == [(member,)]
+    assert app_db.execute("DELETE FROM logins").rowcount == 0
+    assert app_db.execute("UPDATE logins SET secret = 'y'").rowcount == 0
 
 
 def test_recipes_stay_in_the_family(app_db):

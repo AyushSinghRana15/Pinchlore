@@ -4,7 +4,9 @@ import type { components, paths } from "./schema";
 export type Family = components["schemas"]["Family"];
 export type Message = components["schemas"]["Message"];
 export type Person = components["schemas"]["Person"];
-export type Invite = components["schemas"]["Invite"];
+export type Account = components["schemas"]["Account"];
+export type Overview = components["schemas"]["Overview"];
+export type Managed = components["schemas"]["Managed"];
 
 export type RecipeCard = components["schemas"]["RecipeCard"];
 export type Recipe = components["schemas"]["Recipe"];

@@ -19,7 +19,7 @@ const STEPS: { name: string; text: string; talk: [who: string, words: string][] 
 ];
 const NEEDS = [
   ["A phone or laptop with a browser", "There's no app store. On an iPhone, add Pinchlore to the Home Screen if you want notifications."],
-  ["One person to start the family", "They become the organiser and send each relative a personal link. There are no passwords to remember."],
+  ["One person to start the family", "They become the organiser and send each relative a personal link. Relatives don't need a password."],
   ["Videos of up to 20 minutes", "Voice messages can be up to 5 minutes. If the connection drops while sending, it carries on from where it stopped."],
 ];
 

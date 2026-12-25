@@ -4,6 +4,237 @@
  */
 
 export interface paths {
+    "/api/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sign In Options */
+        get: operations["sign_in_options_api_sign_in_get"];
+        put?: never;
+        /** Sign In */
+        post: operations["sign_in_api_sign_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account */
+        get: operations["get_account_api_account_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Password
+         * @description Adds a password, or replaces it and signs out this person's other devices.
+         */
+        post: operations["set_password_api_account_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Login */
+        delete: operations["remove_login_api_account__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/sign-out-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign Out Others */
+        post: operations["sign_out_others_api_account_sign_out_others_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Google Start */
+        post: operations["google_start_api_google_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_admin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Family */
+        post: operations["update_family_api_admin_family_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Member */
+        post: operations["update_member_api_admin_members__member_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{member_id}/organiser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Organiser
+         * @description A second organiser can let the first one back in, so neither can be locked out for good.
+         */
+        post: operations["make_organiser_api_admin_members__member_id__organiser_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/step-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step Down */
+        post: operations["step_down_api_admin_step_down_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{member_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Access Away
+         * @description Signs them out everywhere and cancels every way back in. Their recipes stay. A new link lets them return.
+         */
+        post: operations["take_access_away_api_admin_members__member_id__lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/members/{member_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove */
+        post: operations["remove_api_admin_members__member_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recordings": {
         parameters: {
             query?: never;
@@ -268,8 +499,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add Member */
-        post: operations["add_member_api_members_post"];
+        /** Invite Member */
+        post: operations["invite_member_api_members_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -389,6 +620,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Account */
+        Account: {
+            /** Email */
+            email: string | null;
+            /** User Id */
+            user_id: string | null;
+            /** Google */
+            google: string | null;
+            /** Google Offered */
+            google_offered: boolean;
+            /** Needs Current */
+            needs_current: boolean;
+            /** Devices */
+            devices: number;
+        };
         /** Ask */
         Ask: {
             /** Difference */
@@ -436,6 +682,23 @@ export interface components {
             base: number;
             guide: components["schemas"]["Guide"];
         };
+        /** Credentials */
+        Credentials: {
+            /** Who */
+            who: string;
+            /** Password */
+            password: string;
+        };
+        /** Day */
+        Day: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Usd */
+            usd: number;
+        };
         /** Family */
         Family: {
             /** Name */
@@ -457,10 +720,22 @@ export interface components {
             /** Members */
             members: components["schemas"]["Member"][];
         };
+        /** FamilySettings */
+        FamilySettings: {
+            /** Name */
+            name: string;
+            /** Agent Name */
+            agent_name: string;
+        };
         /** Farewell */
         Farewell: {
             /** Name */
             name: string;
+        };
+        /** GoTo */
+        GoTo: {
+            /** Url */
+            url: string;
         };
         /** Guide */
         Guide: {
@@ -512,6 +787,38 @@ export interface components {
         InviteToken: {
             /** Token */
             token: string;
+        };
+        /** Managed */
+        Managed: {
+            /** Name */
+            name: string;
+            /**
+             * Relation
+             * @default
+             */
+            relation: string;
+            /**
+             * Language
+             * @default English
+             */
+            language: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Organiser */
+            organiser: boolean;
+            /** Devices */
+            devices: number;
+            /** Ways */
+            ways: ("password" | "google")[];
+            /** Link Until */
+            link_until: string | null;
+            /** Recipes */
+            recipes: number;
+            /** Waiting */
+            waiting: number;
         };
         /** Member */
         Member: {
@@ -567,12 +874,26 @@ export interface components {
             timezone?: string | null;
             /** Agree To Recordings */
             agree_to_recordings?: true | null;
+            person?: components["schemas"]["Person"] | null;
         };
         /** NewFamily */
         NewFamily: {
             /** Family Name */
             family_name: string;
             you: components["schemas"]["You"];
+            login?: components["schemas"]["NewLogin"] | null;
+        };
+        /** NewLogin */
+        NewLogin: {
+            /** Email */
+            email: string;
+            /**
+             * User Id
+             * @default
+             */
+            user_id: string;
+            /** Password */
+            password: string;
         };
         /** NewMessage */
         NewMessage: {
@@ -583,6 +904,23 @@ export interface components {
              * Format: uuid
              */
             client_id: string;
+        };
+        /** NewPassword */
+        NewPassword: {
+            /** Email */
+            email: string;
+            /**
+             * User Id
+             * @default
+             */
+            user_id: string;
+            /** Password */
+            password: string;
+            /**
+             * Current
+             * @default
+             */
+            current: string;
         };
         /** NewRecording */
         NewRecording: {
@@ -613,6 +951,30 @@ export interface components {
             /** Asked */
             asked: boolean;
         };
+        /** Overview */
+        Overview: {
+            /** Members */
+            members: components["schemas"]["Managed"][];
+            /** Recipes */
+            recipes: number;
+            /** Recordings */
+            recordings: number;
+            /** Bytes */
+            bytes: number;
+            /** Waiting */
+            waiting: number;
+            /** Days */
+            days: components["schemas"]["Day"][];
+            /** Spent */
+            spent: number;
+            /** Limit */
+            limit: number;
+            /**
+             * Started
+             * Format: date-time
+             */
+            started: string;
+        };
         /** Person */
         Person: {
             /** Name */
@@ -627,6 +989,14 @@ export interface components {
              * @default English
              */
             language: string;
+        };
+        /** Purpose */
+        Purpose: {
+            /**
+             * Link
+             * @default false
+             */
+            link: boolean;
         };
         /** Recipe */
         Recipe: {
@@ -688,6 +1058,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /** SignInOptions */
+        SignInOptions: {
+            /** Google */
+            google: boolean;
         };
         /** SignOutOthers */
         SignOutOthers: {
@@ -798,6 +1173,381 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    sign_in_options_api_sign_in_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOptions"];
+                };
+            };
+        };
+    };
+    sign_in_api_sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_api_account_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+        };
+    };
+    set_password_api_account_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPassword"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_login_api_account__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "password" | "google";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_out_others_api_account_sign_out_others_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    google_start_api_google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Purpose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoTo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_admin_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+        };
+    };
+    update_family_api_admin_family_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FamilySettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_member_api_admin_members__member_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Person"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_organiser_api_admin_members__member_id__organiser_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_down_api_admin_step_down_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    take_access_away_api_admin_members__member_id__lock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_api_admin_members__member_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Farewell"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_recording_api_recordings_post: {
         parameters: {
             query?: never;
@@ -1282,7 +2032,7 @@ export interface operations {
             };
         };
     };
-    add_member_api_members_post: {
+    invite_member_api_members_post: {
         parameters: {
             query?: never;
             header?: never;

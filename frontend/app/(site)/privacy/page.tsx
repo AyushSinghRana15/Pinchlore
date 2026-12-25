@@ -28,7 +28,10 @@ const PARTS: [string, string[]][] = [
   ]],
   ["Getting in", [
     "Each invite link works once, for 7 days, and signs in one person. Send it only to them.",
-    "If a phone is lost, the organiser can make a new link and sign out the old phone.",
+    "You can add a password or connect Google, but you don't have to. Passwords are stored scrambled, so nobody can read them, not even the person running the server.",
+    "If you connect Google, Pinchlore keeps your Google ID and email address and nothing else. Google learns that you use this site.",
+    "If a phone is lost, the organiser can make a new link and sign out the old phone. You're always told when a link is made or a way to sign in is added.",
+    "Organisers see who has joined, how many devices they use and how many recipes they've taught. They can't see chats, unfinished recipes or tries.",
     "Your browser keeps one cookie to stay signed in, and a small note that a family is open here. Neither is used for anything else.",
   ]],
 ];

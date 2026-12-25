@@ -48,10 +48,10 @@ def owner_db(pg) -> Iterator[psycopg.Connection]:
 
 @pytest.fixture(scope="session")
 def server(pg) -> Iterator[str]:
-    from app import main
+    from app import accounts, main
 
     main.HEARTBEAT = 0.3
-    main.FAMILIES_PER_HOUR = 1000
+    main.FAMILIES_PER_HOUR = accounts.TRIES_PER_ADDRESS = 1000
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]

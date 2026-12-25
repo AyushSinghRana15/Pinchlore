@@ -1,9 +1,12 @@
 /* The public pages. Everything is under .site, so nothing here reaches the app. */
 .site {
-  --field: #f5b83d; --field-ink: #2b1c08; --plum: #4d2140; --plum-ink: #fdeef6; --chilli: #b5432b; --shade: rgb(110 60 0 / 0.28);
+  --plum: #4d2140; --plum-ink: #fdeef6; --chilli: #b5432b; --shade: rgb(0 0 0 / 0.3);
   overflow-x: clip; font-size: 18px;
 }
-@media (prefers-color-scheme: dark) { .site { --field: #5c3a08; --field-ink: #fff1d3; --plum: #36172d; --chilli: #f0937b; --shade: rgb(0 0 0 / 0.4); } }
+@media (prefers-color-scheme: dark) { .site { --plum: #36172d; --chilli: #f0937b; --shade: rgb(0 0 0 / 0.4); } }
+/* On the deep green, buttons and outlines turn gold. The form on it is an ordinary sheet again. */
+.site .bar, .site .hero, .site .title, .site .closing, .site .begin, .site .own .last { --accent: var(--gold); --on: var(--on-gold); }
+.site .sheet { --accent: var(--leaf); --on: var(--on-leaf); }
 .site section { margin: 0; }
 .site .band { padding: clamp(44px, 7vw, 96px) max(20px, calc((100vw - 1200px) / 2)); }
 .site h1 { font-size: clamp(38px, 5.4vw, 66px); line-height: 1.02; }
@@ -21,7 +24,8 @@
 .site .bar nav { display: flex; gap: 26px; }
 .site .bar nav a { color: inherit; font-weight: 600; text-decoration: none; padding: 11px 0; }
 .site .bar nav a:hover, .site .foot a:hover { text-decoration: underline; text-underline-offset: 5px; }
-.site .hero :focus-visible, .site .bar :focus-visible { outline-color: var(--field-ink); }
+.site .signin { min-height: 44px; }
+.site .begin a:not(.enter) { color: inherit; font-weight: 700; }
 
 .site .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); align-items: center; gap: 24px; padding-block: 20px 0; background: var(--field); color: var(--field-ink); overflow: clip; }
 .site .hero > div:first-child { position: relative; z-index: 1; display: grid; gap: 22px; padding-block: 40px 72px; }
@@ -128,7 +132,6 @@
 /* Depth and movement. All of it is extra: without it, everything is still there and readable. */
 @media (prefers-reduced-motion: no-preference) {
   .site .tilt { perspective: 1200px; }
-  .site .tilt > div { transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
   .site .enter { transition: translate 0.15s, box-shadow 0.15s; box-shadow: 0 5px 0 color-mix(in srgb, var(--accent) 62%, #000); }
   .site .enter:hover { translate: 0 -2px; box-shadow: 0 7px 0 color-mix(in srgb, var(--accent) 62%, #000); }
   .site .enter:active { translate: 0 5px; box-shadow: none; }

@@ -5,8 +5,9 @@ export const metadata: Metadata = { title: "Questions", description: "Answers ab
 
 const GROUPS: [string, [string, string][]][] = [
   ["Joining", [
-    ["Does my grandmother need an account or a password?", "No. The organiser sends her a link. She opens it, taps her name, and she's in."],
-    ["What if her phone is lost or replaced?", "The organiser makes her a new link from the Family page, and can sign out the old phone at the same time."],
+    ["Does my grandmother need an account or a password?", "No. The organiser sends her a link. She opens it, taps her name, and she's in. A password or Google is there for anyone who wants one."],
+    ["What if her phone is lost or replaced?", "The organiser makes her a new link from the Manage page, and can sign out the old phone at the same time."],
+    ["I forgot my password. How do I get back in?", "Ask your organiser for a new link, open it, and choose a new password. If you're the only organiser, use Google or another device that's still signed in, so it's wise to make a second person an organiser too."],
     ["Can someone be in two families?", "Yes, but one browser holds one family at a time. Use another browser or device for the second."],
   ]],
   ["Cooking and filming", [

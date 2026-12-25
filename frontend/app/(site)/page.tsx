@@ -2,7 +2,7 @@ import { Compare } from "@/components/site/Compare";
 import { Enter } from "@/components/site/Enter";
 import { Kitchen } from "@/components/site/Kitchen";
 import { Pan } from "@/components/site/Pan";
-import { Tilt } from "@/components/site/Tilt";
+import { Tilt } from "@/components/Tilt";
 
 const KEPT = [
   ["Watch the moment", "Each step opens the video at the second it happens."],

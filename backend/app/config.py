@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     openrouter_api_key_speech: SecretStr = SecretStr("")
     otel_exporter_otlp_endpoint: str = ""  # where measurements go; empty keeps them off
     daily_budget_usd: float = 0.50  # for each family
+    # "Continue with Google" appears only when both are set. See docs/deploy.md.
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    google_authorize_url: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    google_token_url: str = "https://oauth2.googleapis.com/token"  # noqa: S105
     media_root: str = "/media"
     # Signs notifications. Empty turns them off.
     vapid_private_key: SecretStr = SecretStr("")

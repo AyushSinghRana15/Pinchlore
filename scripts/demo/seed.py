@@ -121,5 +121,5 @@ asha.hear("learn your kheer")
 
 print("The Kapoor family is ready. Open each link in its own private window:")
 for m in ravi.get("/api/family")["members"]:
-    if not m["organiser"]:
-        print(f"  {m['name']}: {ravi.post(f'/api/members/{m['id']}/invite', {'sign_out_devices': False})['link']}")
+    note = " (runs the family)" if m["organiser"] else ""
+    print(f"  {m['name']}{note}: {ravi.post(f'/api/members/{m['id']}/invite', {'sign_out_devices': False})['link']}")

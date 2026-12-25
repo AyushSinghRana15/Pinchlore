@@ -12,11 +12,16 @@ function watched(page: Page) {
   page.on("pageerror", (e) => { throw e; });
   return page;
 }
+const PASSWORD = "warm cumin smells nice";
 async function start(browser: Browser, name: string) {
+  const id = `ravi${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const page = watched(await (await browser.newContext()).newPage());
   await page.goto("/start");
   await page.getByLabel("Family name").fill(name);
   await page.getByLabel("Your name").fill("Ravi");
+  await page.getByLabel("Email").fill(`${id}@example.com`);
+  await expect(page.getByLabel("User ID")).toHaveValue(id);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Start our family" }).click();
   await page.getByLabel("Their name").fill("Asha");
   await page.getByRole("button", { name: "Make invite link" }).click();
@@ -24,9 +29,10 @@ async function start(browser: Browser, name: string) {
   const other = watched(await (await browser.newContext()).newPage());
   await other.goto(link!);
   await other.getByRole("button", { name: /let me in/ }).click();
+  await expect(other.getByRole("heading", { level: 1 })).toContainText("Asha");
+  for (const p of [page, other]) await p.getByRole("link", { name: "Chat", exact: true }).click();
   await expect(other.locator(".bubble").first()).toContainText("Pip");
-  await page.getByRole("link", { name: "Chat" }).click();
-  return { ravi: page, asha: other };
+  return { ravi: page, asha: other, id };
 }
 async function say(page: Page, text: string) {
   await page.getByPlaceholder("Ask for a dish").fill(text);
@@ -101,10 +107,63 @@ test("a voice message", async ({ browser }) => {
 
 test("deleting the whole family space", async ({ browser }) => {
   const { ravi, asha } = await start(browser, "Goodbye");
-  await ravi.getByRole("link", { name: "Family" }).click();
+  await ravi.getByRole("link", { name: "Manage", exact: true }).click();
   ravi.on("dialog", (d) => void d.accept("Goodbye"));
   await ravi.getByRole("button", { name: "Delete the whole family space" }).click();
-  await expect(ravi.getByRole("button", { name: "Start our family" })).toBeVisible();
+  await expect(ravi.getByRole("button", { name: "Sign in" })).toBeVisible();
   await asha.reload();
-  await expect(asha.getByRole("button", { name: "Start our family" })).toBeVisible();
+  await expect(asha.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("signing in on another device, and looking after the family", async ({ browser }) => {
+  const { ravi, asha, id } = await start(browser, "Doors");
+  const laptop = watched(await (await browser.newContext()).newPage());
+  await laptop.goto("/sign-in");
+  await laptop.getByLabel("Email or user ID").fill(id);
+  await laptop.getByLabel("Password", { exact: true }).fill("not the right one");
+  await laptop.getByRole("button", { name: "Sign in" }).click();
+  await expect(laptop.getByRole("alert").filter({ hasText: "don't match" })).toBeVisible();
+  await laptop.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await laptop.getByRole("button", { name: "Sign in" }).click();
+  await expect(laptop.getByRole("heading", { level: 1 })).toContainText("Ravi");
+
+  // Asking from the first screen lands in the chat.
+  await laptop.getByLabel("Which dish would you like to learn?").fill("I want to learn Asha's kheer recipe");
+  await laptop.getByRole("button", { name: "Ask Pip" }).click();
+  await heard(laptop, "I'll ask Asha");
+  await heard(asha, "Ravi would love to learn your kheer");
+
+  // Asha has no Manage page, and sets up her own way in.
+  await expect(asha.getByRole("link", { name: "Manage", exact: true })).toHaveCount(0);
+  await asha.goto("/app#account");
+  await asha.getByRole("button", { name: "Set up" }).click();
+  await asha.getByLabel("Email").fill(`asha.${id}@example.com`);
+  await asha.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await asha.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(asha.getByText("You can use it to sign in on any device")).toBeVisible();
+
+  ravi.on("dialog", (d) => void d.accept());
+  await ravi.getByRole("link", { name: "Manage", exact: true }).click();
+  await expect(ravi.locator(".people li").filter({ hasText: "Asha" })).toContainText("1 request waiting");
+  await expect(ravi.getByText("kheer")).toHaveCount(0);
+  await ravi.getByLabel("Your helper's name").fill("Chotu");
+  await ravi.getByRole("button", { name: "Save settings" }).click();
+  await expect(asha.getByRole("heading", { name: "Notifications" }).or(asha.getByText("Your details"))).not.toHaveCount(0);
+  await ravi.getByText("Options", { exact: true }).click();
+  await ravi.getByRole("button", { name: "Take away access" }).click();
+  await expect(ravi.getByText("can't get in until you send a new link")).toBeVisible();
+  await asha.reload();
+  await expect(asha.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await ravi.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(ravi.getByRole("button", { name: "Ask Chotu" })).toBeVisible();
+});
+
+test("every screen fits a small phone", async ({ browser }) => {
+  const { ravi } = await start(browser, "Averylongfamilynamethatneverseemstostop");
+  await ravi.setViewportSize({ width: 320, height: 640 });
+  for (const to of ["", "chat", "recipes", "family", "manage", "account"]) {
+    await ravi.goto(`/app#${to}`);
+    await expect(ravi.locator(".stage")).toBeVisible();
+    expect(await ravi.evaluate(() => Math.max(...[document.documentElement, ...document.querySelectorAll(".scroll")].map((e) => e.scrollWidth - e.clientWidth))), `${to || "home"} scrolls sideways`).toBeLessThanOrEqual(0);
+  }
 });

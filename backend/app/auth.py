@@ -66,7 +66,7 @@ async def current_member(request: Request, db: Db) -> Me:
     token = request.cookies.get(cookie_name(), "")
     me = await find_session(db, hash_token(token)) if token else None
     if me is None:
-        raise HTTPException(401, "Open your invite link to sign in.")
+        raise HTTPException(401, "Please sign in.")
     return me
 
 
@@ -82,12 +82,12 @@ async def organiser_only(me: SignedIn) -> Me:
 Organiser = Annotated[Me, Depends(organiser_only)]
 
 
-async def start_session(conn: AsyncConnection, response: Response, family_id: UUID, member_id: UUID) -> None:
+async def start_session(conn: AsyncConnection, response: Response, family_id: UUID, member_id: UUID, how: str) -> None:
     token, token_hash = new_token()
     await conn.execute(
-        text("""INSERT INTO sessions (token_hash, family_id, member_id, expires_at)
-                VALUES (:h, :f, :m, now() + make_interval(days => :days))"""),
-        {"h": token_hash, "f": family_id, "m": member_id, "days": SESSION_DAYS},
+        text("""INSERT INTO sessions (token_hash, family_id, member_id, opened_with, expires_at)
+                VALUES (:h, :f, :m, :how, now() + make_interval(days => :days))"""),
+        {"h": token_hash, "f": family_id, "m": member_id, "how": how, "days": SESSION_DAYS},
     )
     response.set_cookie(
         cookie_name(), token, max_age=SESSION_DAYS * 86400,

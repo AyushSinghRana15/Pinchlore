@@ -33,6 +33,9 @@ services:
       DB_HOST: db
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4310}
       AI_MODE: ${AI_MODE:-scripted}
+      DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     secrets: [db_app_password, vapid_private_key]
     volumes: ["media:/media"]

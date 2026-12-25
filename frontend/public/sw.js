@@ -8,6 +8,8 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window" });
     const open = windows.find((w) => new URL(w.url).pathname === "/app");
-    return open ? open.focus() : self.clients.openWindow("/app");
+    if (!open) return self.clients.openWindow("/app#chat");
+    await open.navigate("/app#chat").catch(() => {});
+    return open.focus();
   })());
 });
