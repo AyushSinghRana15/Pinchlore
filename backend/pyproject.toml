@@ -1,0 +1,32 @@
+[project]
+name = "pinchlore"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "alembic>=1.20",
+  "fastapi>=0.168",
+  "psycopg[binary]>=3.3",
+  "pydantic-settings>=2.16",
+  "sqlalchemy[asyncio]>=2.1",
+  "uvicorn[standard]>=0.58",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.29", "mypy>=2.5", "pytest>=9.2", "pytest-xdist", "ruff>=0.17", "testcontainers[postgres]"]
+
+[tool.ruff]
+line-length = 135
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["B008"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.mypy]
+strict = true
+files = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Family recipes</title>
+<style>
+:root{--bg:#f4f6f3;--panel:#fff;--ink:#1d2b24;--soft:#5b6a62;--line:#d9e0da;--accent:#1f6b4a;--on:#fff;--mine:#dcebe2;--warn:#8a4b00}
+@media(prefers-color-scheme:dark){:root{--bg:#121815;--panel:#1b2320;--ink:#e8efea;--soft:#a0b0a7;--line:#2d3833;--accent:#7cc9a3;--on:#0d1f16;--mine:#24392f;--warn:#f0b56a}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column}
+header,main,form,#upload{width:100%;max-width:720px;margin:0 auto;padding-left:16px;padding-right:16px}
+header{padding-top:14px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0}h2{font-size:26px;line-height:1.2;margin:8px 0;text-wrap:balance}h3{font-size:18px;margin:28px 0 8px}
+.soft{color:var(--soft);font-size:15px;margin:0}
+nav{display:flex;gap:20px;margin-top:8px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;color:var(--soft);padding:10px 0;font:inherit}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--accent);font-weight:600}
+button,input,textarea{font:inherit}button{cursor:pointer}:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+main{flex:1;overflow-y:auto;padding-top:16px;padding-bottom:24px}
+.msg{max-width:84%;width:fit-content;padding:10px 14px;border-radius:16px;background:var(--panel);margin:0 0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.member{background:var(--mine);margin-left:auto}
+.primary,.open{background:var(--accent);color:var(--on);border:0;border-radius:10px;padding:11px 16px;min-height:46px;font-weight:600}
+.open{display:block;margin-top:10px}
+.quiet{background:none;border:0;color:var(--accent);padding:10px 0;min-height:44px}
+form{display:flex;gap:10px;padding-top:12px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea,#search{flex:1;min-width:0;width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);padding:10px 12px;resize:none}
+#upload{padding-top:12px;padding-bottom:12px;border-top:1px solid var(--line)}
+#upload label{display:inline-block;margin-bottom:6px}#upload input{position:absolute;opacity:0;width:1px;height:1px}
+#upload input:focus-visible+label{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:block;width:100%;text-align:left;background:none;color:inherit;border:0;border-bottom:1px solid var(--line);padding:16px 0}
+.row strong{display:block;font-size:18px}
+video{width:100%;max-height:56vh;background:#000;border-radius:12px;margin-top:12px}
+li{margin-bottom:12px;overflow-wrap:anywhere}ul,ol{padding-left:24px}.warn{color:var(--warn)}
+#note{color:var(--warn);max-width:720px;width:100%;margin:0 auto;padding:8px 16px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Family recipes</h1><p class="soft" id="who"></p>
+  <nav role="tablist" id="tabs" hidden>
+    <button role="tab" id="tab-chat" aria-selected="true">Chat</button>
+    <button role="tab" id="tab-recipes" aria-selected="false">Recipes</button>
+  </nav>
+</header>
+<p id="note" role="status" hidden></p>
+<main id="main" tabindex="-1"><div id="chat" aria-live="polite"></div><div id="library" hidden></div><div id="recipe" hidden></div></main>
+<div id="upload" hidden>
+  <input type="file" id="video" accept="video/*"><label for="video" class="primary" id="uploadLabel"></label>
+  <p class="soft" id="consent"></p>
+</div>
+<form id="form" hidden><textarea id="text" rows="1" maxlength="4000" aria-label="Message" placeholder="Ask for a dish"></textarea><button class="primary">Send</button></form>
+<script>
+const $ = (id) => document.getElementById(id);
+const base = location.pathname;
+let state, view = "chat", uploading = false, search = "", lastId = 0;
+// Everything from the server goes in as text, never as HTML.
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter((k) => k != null)); return e; };
+const note = (text) => { $("note").textContent = text || ""; $("note").hidden = !text; };
+async function api(route, options = {}) {
+  const res = await fetch(base + route, options);
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || "Something went wrong.");
+  return body;
+}
+const send = (route, body) => api(route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+function show(next) {
+  view = next;
+  $("chat").hidden = view !== "chat"; $("library").hidden = view !== "recipes"; $("recipe").hidden = view !== "recipe";
+  $("form").hidden = view !== "chat"; $("upload").hidden = view !== "chat" || (!state.upload && !uploading);
+  $("tab-chat").setAttribute("aria-selected", view === "chat"); $("tab-recipes").setAttribute("aria-selected", view !== "chat");
+}
+function drawLibrary() {
+  const list = el("div"), box = el("input", { id: "search", type: "search", placeholder: "Search recipes or people", value: search });
+  box.setAttribute("aria-label", "Search recipes or people");
+  const fill = () => {
+    search = box.value; const q = search.trim().toLowerCase();
+    const found = state.recipes.filter((r) => `${r.title} ${r.dish} ${r.by}`.toLowerCase().includes(q));
+    list.replaceChildren(...found.map((r) => el("button", { className: "row", onclick: () => openRecipe(r.id) }, el("strong", {}, r.title), el("span", { className: "soft" }, `Taught by ${r.by}${r.video ? ", with video" : ""}`))));
+    if (!found.length) list.append(el("p", { className: "soft" }, q ? "No recipe matches that." : "No recipes yet. Ask for a dish in the chat and it will be saved here."));
+  };
+  box.oninput = fill; fill();
+  $("library").replaceChildren(box, list);
+}
+async function openRecipe(id) {
+  let r; try { r = await api(`recipes/${id}`); } catch (e) { return note(e.message); }
+  note(""); const g = r.guide, video = r.video ? el("video", { controls: true, playsInline: true, preload: "metadata", src: `${base}recipes/${id}/video` }) : null;
+  const section = (title, items, tag = "ul", cls = "") => items.length ? el("section", { className: cls }, el("h3", {}, title), el(tag, {}, ...items.map((i) => i instanceof Node ? i : el("li", {}, i)))) : null;
+  const time = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  $("recipe").replaceChildren(...[
+    el("button", { className: "quiet", onclick: () => { show("recipes"); $("tab-recipes").focus(); } }, "Back to recipes"),
+    el("h2", {}, g.title), el("p", { className: "soft" }, `Taught by ${r.by}`), el("p", {}, g.summary), video,
+    section("Please confirm these amounts", g.check || [], "ul", "warn"),
+    section("Ingredients", g.ingredients.map((i) => `${i.name}: ${i.amount ?? "amount not known"}`)),
+    section("Tools", g.tools),
+    section("How to make it", g.steps.map((s) => el("li", {}, s.text, s.done_when ? el("div", { className: "soft" }, `Ready when: ${s.done_when}`) : null,
+      video && s.video_seconds != null ? el("button", { className: "quiet", onclick: () => { video.currentTime = s.video_seconds; video.play(); video.scrollIntoView({ block: "nearest" }); } }, `Watch at ${time(s.video_seconds)}`) : null)), "ol"),
+    section("Tips", g.tips), section("Not known yet", g.not_known),
+    section(`What ${r.by} told us`, r.answers.map((a) => el("li", {}, el("strong", {}, a.question), el("div", {}, a.answer)))),
+    r.words ? section("In their own words", [r.words]) : null,
+    section("Recipe history", r.history.map((h) => `${new Date(h.at).toLocaleDateString()}: ${h.reason}`)),
+    r.mine ? el("button", { className: "quiet warn", onclick: async () => {
+      if (!confirm(`Delete "${g.title}" and its video for the whole family? This can't be undone.`)) return;
+      try { await api(`recipes/${id}`, { method: "DELETE" }); await load(); show("recipes"); } catch (e) { note(e.message); }
+    } }, "Delete this recipe") : null].filter(Boolean));
+  show("recipe"); $("main").scrollTop = 0; $("main").focus();
+}
+async function load() {
+  state = await api("state");
+  const { family, me } = state;
+  document.title = `${family.name} family recipes`;
+  $("title").textContent = `${family.agent}, the ${family.name} family's AI helper`;
+  $("who").textContent = `You're ${me.name}. This chat is private to you.${state.demo ? " Demo mode: replies are scripted." : ""}`;
+  $("tabs").hidden = false; $("tab-recipes").textContent = `Recipes (${state.recipes.length})`;
+  $("chat").replaceChildren(...state.messages.map((m) => el("div", { className: `msg ${m.sender}` }, m.text, m.card ? el("button", { className: "open", onclick: () => openRecipe(m.card) }, "Open recipe") : null)),
+    ...(state.busy ? [el("p", { className: "soft" }, `${family.agent} is working on your recipe…`)] : []));
+  if (state.upload && !uploading) $("uploadLabel").textContent = `Send ${state.upload} video`;
+  $("consent").textContent = `Up to 20 minutes. When the recipe is finished, your family can see the video and your answers here.${state.demo ? "" : " Still pictures from the video and your answers are sent to Claude, an AI service, to write the recipe."}`;
+  if (document.activeElement !== $("search")) drawLibrary();
+  show(view);
+  const last = state.messages.at(-1)?.id ?? 0;
+  if (last !== lastId && view === "chat") $("main").scrollTop = $("main").scrollHeight;
+  lastId = last;
+}
+$("tab-chat").onclick = () => { show("chat"); $("main").scrollTop = $("main").scrollHeight; };
+$("tab-recipes").onclick = () => { drawLibrary(); show("recipes"); $("main").scrollTop = 0; };
+$("form").onsubmit = async (e) => {
+  e.preventDefault(); const text = $("text").value.trim(); if (!text) return;
+  try { await send("messages", { text }); $("text").value = ""; note(""); await load(); } catch (err) { note(err.message); }
+};
+$("text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } };
+$("video").onchange = () => {
+  const file = $("video").files[0]; if (!file || uploading) return;
+  uploading = true; note("");
+  const done = (error) => { uploading = false; $("video").value = ""; if (error) note(error); load().catch((e) => note(e.message)); };
+  const xhr = new XMLHttpRequest(); xhr.open("PUT", base + "video"); xhr.setRequestHeader("content-type", file.type || "video/mp4");
+  xhr.upload.onprogress = (e) => { $("uploadLabel").textContent = `Sending ${Math.round(100 * e.loaded / e.total)}%`; };
+  xhr.onload = () => { let m; try { m = JSON.parse(xhr.responseText).error; } catch {} done(xhr.status < 300 ? "" : m || "The video didn't send. Try again."); };
+  xhr.onerror = () => done("The video didn't send. Check your connection and try again."); xhr.send(file);
+};
+(async () => {
+  try {
+    const token = location.hash.slice(1);
+    if (token) { await send("session", { token }); history.replaceState(null, "", base); }
+    await load();
+    const events = new EventSource(base + "events"); events.onmessage = () => load().catch((e) => note(e.message));
+  } catch (e) { note(e.message); }
+})();
+</script>
+</body>
+</html>

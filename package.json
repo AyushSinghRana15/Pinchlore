@@ -1,0 +1,8 @@
+{
+  "name": "pinchlore",
+  "private": true,
+  "scripts": {
+    "keys": "node --env-file=.env scripts/check-keys.mjs",
+    "setup": "sh scripts/setup.sh"
+  }
+}
