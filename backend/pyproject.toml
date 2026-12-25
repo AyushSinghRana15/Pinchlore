@@ -32,6 +32,7 @@ ignore = ["B008"]
 "app/agent.py" = ["S608"]  # only constants from this file are joined into queries
 "app/library.py" = ["S608"]
 "app/openrouter.py" = ["E501"]  # prompts
+"evals/run.py" = ["E501"]
 
 [tool.mypy]
 strict = true

@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "keys": "node --env-file=.env scripts/check-keys.mjs",
+    "evals": "cd backend && .venv/bin/python evals/run.py",
+    "monitor": "OTEL_EXPORTER_OTLP_ENDPOINT=http://grafana:4318 docker compose --profile monitoring up -d --wait",
     "setup": "sh scripts/setup.sh"
   }
 }

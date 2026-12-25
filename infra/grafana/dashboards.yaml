@@ -1,0 +1,5 @@
+apiVersion: 1
+providers:
+  - name: Pinchlore
+    type: file
+    options: { path: /otel-lgtm/pinchlore.json }

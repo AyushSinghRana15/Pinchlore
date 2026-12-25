@@ -33,6 +33,7 @@ services:
       DB_HOST: db
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4310}
       AI_MODE: ${AI_MODE:-scripted}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     secrets: [db_app_password, vapid_private_key]
     volumes: ["media:/media"]
     networks: [data, front]
@@ -53,6 +54,7 @@ services:
       DB_HOST: db
       TEMPORAL_ADDRESS: temporal:7233
       AI_MODE: ${AI_MODE:-scripted}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_API_KEY_VIDEO: ${OPENROUTER_API_KEY_VIDEO:-}
@@ -72,6 +74,7 @@ services:
       DB_HOST: db
       TEMPORAL_ADDRESS: temporal:7233
       AI_MODE: ${AI_MODE:-scripted}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_API_KEY_VIDEO: ${OPENROUTER_API_KEY_VIDEO:-}
@@ -132,6 +135,20 @@ services:
     depends_on: { api: { condition: service_healthy }, frontend: { condition: service_started } }
     restart: unless-stopped
 
+  # Dashboards, traces, logs and alerts. Start it with: npm run monitor
+  grafana:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [monitoring]
+    ports: ["127.0.0.1:4320:3000"]
+    volumes:
+      - ./infra/grafana/pinchlore.json:/otel-lgtm/pinchlore.json:ro
+      - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/pinchlore.yaml:ro
+      - ./infra/grafana/alerts.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/pinchlore.yaml:ro
+      - metrics:/data
+    networks: [data, front]
+    mem_limit: 1500m
+    restart: unless-stopped
+
 networks:
   front:
   data:
@@ -140,6 +157,7 @@ networks:
 volumes:
   db:
   media:
+  metrics:
 
 secrets:
   db_owner_password: { file: infra/secrets/db_owner_password }

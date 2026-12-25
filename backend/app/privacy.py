@@ -7,6 +7,8 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
 
+from .telemetry import steps_failed
+
 log = logging.getLogger(__name__)
 
 
@@ -16,6 +18,7 @@ class _Quiet(ActivityInboundInterceptor):
             return await super().execute_activity(input)
         except Exception as error:  # noqa: BLE001 - rethrown below without its message
             kind, step = type(error).__name__, activity.info().activity_type
+            steps_failed.add(1, {"step": step})
             log.warning("Step %s failed: %s", step, kind)
         # Raised outside the handler, so the original error isn't attached as its cause.
         raise ApplicationError(f"{step} failed", type=kind)

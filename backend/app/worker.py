@@ -8,8 +8,10 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from temporalio.client import Client
+from temporalio.contrib.opentelemetry import TracingInterceptor
 from temporalio.worker import Worker
 
+from . import telemetry
 from .agent import Agent
 from .brain import Brain, ScriptedBrain, ScriptedSpeech, Speech
 from .config import Settings, settings
@@ -76,6 +78,7 @@ async def main(kind: str) -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     s = settings()
+    telemetry.start(kind, s.otel_exporter_otlp_endpoint)
     db = Database(s)
     brain, speech = make_ai(s, db)
     client = await connect(s.temporal_address)
@@ -87,7 +90,7 @@ async def main(kind: str) -> None:
 async def connect(address: str) -> Client:
     while True:
         try:
-            return await Client.connect(address)
+            return await Client.connect(address, interceptors=[TracingInterceptor()])
         except RuntimeError as error:
             log.info("Waiting for Temporal: %s", str(error)[:100])
             await asyncio.sleep(2)

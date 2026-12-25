@@ -29,9 +29,11 @@ from .brain import (
 )
 from .config import Settings
 from .db import Database, run, the
-from .telemetry import ai_cost, ai_seconds
+from .telemetry import ai_cost, ai_seconds, tracer
 
 URL = "https://openrouter.ai/api/v1/"
+# Credit is set aside for the longest possible reply (thinking included), so short jobs ask for less.
+LONGEST = {"route": 3000, "answer": 3000, "translate": 8000, "compare": 10000, "study": 16000}
 _paying: ContextVar[tuple[UUID, UUID | None] | None] = ContextVar("paying", default=None)
 
 
@@ -72,6 +74,7 @@ class OpenRouter:
             raise BudgetReached("daily allowance reached")
         usage: dict[str, Any] = {}
         started, outcome = time.monotonic(), "unreachable"
+        span = tracer.start_span(f"ai {kind}", attributes={"ai.model": body["model"]})
         try:
             reply = await self._http.post(path, json=body, headers={
                 "authorization": f"Bearer {key.get_secret_value() or self._s.openrouter_api_key.get_secret_value()}"})
@@ -84,6 +87,9 @@ class OpenRouter:
         finally:
             seconds = time.monotonic() - started
             cost = float(usage.get("cost") or 0)
+            span.set_attributes({"ai.outcome": outcome, "ai.cost_usd": cost, "ai.tokens_in": usage.get("prompt_tokens") or 0,
+                                 "ai.tokens_out": usage.get("completion_tokens") or 0})
+            span.end()
             ai_cost.add(cost, {"kind": kind})
             ai_seconds.record(seconds, {"kind": kind, "outcome": outcome})
             async with self._db.family(family_id) as conn:
@@ -196,7 +202,7 @@ class LiveBrain:
         self, kind: str, shape: type[T], effort: str, system: str, content: list[dict[str, Any]], key: SecretStr | None = None
     ) -> T:
         reply = await self._router.call("chat/completions", key or self._s.openrouter_api_key, kind, {
-            "model": self._s.ai_model, "max_tokens": 16000, "reasoning": {"effort": effort},
+            "model": self._s.ai_model, "max_tokens": LONGEST[kind], "reasoning": {"effort": effort},
             "messages": [{"role": "system", "content": f"{VOICE}\n\n{system}"}, {"role": "user", "content": content}],
             "response_format": {"type": "json_schema", "json_schema": {"name": kind, "strict": True, "schema": strict(shape)}},
             "provider": {"zdr": True, "require_parameters": True},
@@ -221,12 +227,14 @@ class LiveBrain:
         return await self._ask("study", Study, "medium", STUDY, content, self._s.openrouter_api_key_video)
 
     async def answer(self, given: AnswerInput) -> Answer:
-        return await self._ask("answer", Answer, "low", ANSWER, [self._text(given)])
+        languages = f"\n\nWrite answer in {given.asker.language} and question_for_teacher in {given.teacher.language}."
+        return await self._ask("answer", Answer, "low", ANSWER + languages, [self._text(given)])
 
     async def compare(self, given: CompareInput) -> Comparison:
         content = [*pictures("The relative", given.lesson), *pictures("The learner", given.attempt),
                    self._text(given, {"lesson", "attempt"})]
-        return await self._ask("compare", Comparison, "medium", COMPARE, content, self._s.openrouter_api_key_video)
+        languages = f"\n\nWrite question_for_teacher in {given.teacher.language} and everything else in {given.learner.language}."
+        return await self._ask("compare", Comparison, "medium", COMPARE + languages, content, self._s.openrouter_api_key_video)
 
     async def translate(self, texts: dict[str, str], language: str) -> dict[str, str]:
         class Line(BaseModel):

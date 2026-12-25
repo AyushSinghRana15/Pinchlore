@@ -1,0 +1,98 @@
+# Alerts show in Grafana. To be told elsewhere, add a contact point there.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Pinchlore
+    folder: Pinchlore
+    interval: 1m
+    rules:
+      - uid: queue-stuck
+        title: Events aren't reaching the agent
+        condition: B
+        for: 5m
+        noDataState: Alerting
+        annotations: { summary: 'The relay or Temporal is probably down. Check: docker compose logs agent temporal' }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'min(min_over_time(pinchlore_outbox_waiting[5m]))' }
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+      - uid: steps-failing
+        title: 'Agent steps keep failing'
+        condition: B
+        for: 5m
+        noDataState: OK
+        annotations: { summary: 'Usually the AI provider, or no credit left. Check: docker compose logs agent media' }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'sum(increase(pinchlore_steps_failed_total[15m])) or vector(0)' }
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [10] } }]
+      - uid: ai-cost
+        title: 'AI cost is unusually high'
+        condition: B
+        for: 0s
+        noDataState: OK
+        annotations: { summary: 'More than $2 in a day across all families.' }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'sum(increase(pinchlore_ai_cost_usd_total[24h])) or vector(0)' }
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [2] } }]
+      - uid: api-slow
+        title: 'The API is slow'
+        condition: B
+        for: 10m
+        noDataState: OK
+        annotations: { summary: '95% of requests should finish within 2 seconds.' }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'histogram_quantile(0.95, sum by (le) (rate(http_server_duration_milliseconds_bucket[10m])))' }
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [2000] } }]
+      - uid: api-errors
+        title: 'The API is failing'
+        condition: B
+        for: 0s
+        noDataState: OK
+        annotations: { summary: 'More than 5 server errors in 10 minutes.' }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 900, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'sum(increase(http_server_duration_milliseconds_count{http_status_code=~"5.."}[10m])) or vector(0)' }
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [5] } }]

@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy import text
 
-from . import library, push, uploads
+from . import library, push, telemetry, uploads
 from .auth import (
     Db,
     Me,
@@ -50,6 +50,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Pinchlore API", version="0.1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 
+telemetry.start("api", settings().otel_exporter_otlp_endpoint)
+telemetry.watch(app)
 app.include_router(uploads.router)
 app.include_router(library.router)
 app.include_router(push.router)

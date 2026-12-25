@@ -19,7 +19,7 @@ from .db import RELAY_ROLE
 from .outbox import CHANNEL
 from .push import PushRef
 from .recordings import FilesRef
-from .telemetry import outbox_waiting
+from .telemetry import continuing, outbox_waiting
 from .workflows import QUEUE, Attempt, Conversation, Notify, RelativeInbox, RemoveFiles
 
 log = logging.getLogger(__name__)
@@ -60,11 +60,12 @@ async def relay(s: Settings, client: Client) -> None:
                 await conn.execute(f"LISTEN {CHANNEL}")
                 while True:
                     batch = await (await conn.execute(
-                        "SELECT id, kind, family_id::text, coalesce(member_id::text, ''), ref FROM outbox ORDER BY id LIMIT 100"
+                        "SELECT id, kind, family_id::text, coalesce(member_id::text, ''), ref, trace FROM outbox ORDER BY id LIMIT 100"
                     )).fetchall()
                     outbox_waiting.set(len(batch))
-                    for event, *rest in batch:
-                        await deliver(client, *rest)
+                    for event, *rest, parent in batch:
+                        with continuing(parent):
+                            await deliver(client, *rest)
                         await conn.execute("DELETE FROM outbox WHERE id = %s", [event])
                     if not batch:
                         with contextlib.suppress(StopAsyncIteration):

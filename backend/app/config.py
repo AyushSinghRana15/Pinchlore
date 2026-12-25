@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr = SecretStr("")
     openrouter_api_key_video: SecretStr = SecretStr("")
     openrouter_api_key_speech: SecretStr = SecretStr("")
+    otel_exporter_otlp_endpoint: str = ""  # where measurements go; empty keeps them off
     daily_budget_usd: float = 0.50  # for each family
     media_root: str = "/media"
     # Signs notifications. Empty turns them off.

@@ -1,0 +1,30 @@
+# Changes for a real server: docker compose -f compose.yaml -f compose.prod.yaml up -d --wait
+# See docs/deploy.md.
+services:
+  migrate: { image: "ghcr.io/ayushsinghrana15/pinchlore-backend:${VERSION:-latest}" }
+  api: { image: "ghcr.io/ayushsinghrana15/pinchlore-backend:${VERSION:-latest}" }
+  agent: { image: "ghcr.io/ayushsinghrana15/pinchlore-backend:${VERSION:-latest}" }
+  media: { image: "ghcr.io/ayushsinghrana15/pinchlore-backend:${VERSION:-latest}" }
+  frontend: { image: "ghcr.io/ayushsinghrana15/pinchlore-frontend:${VERSION:-latest}" }
+  caddy:
+    environment: { SITE_ADDRESS: "${DOMAIN:?Set DOMAIN in .env, for example pinchlore.example.com}" }
+    ports: !override ["80:80", "443:443", "443:443/udp"]
+    volumes: ["certificates:/data"]
+  backup:
+    build: { context: ., dockerfile: infra/backup.Dockerfile }
+    environment:
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-/backups}
+      AWS_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_SECRET_KEY:-}
+    secrets: [db_owner_password, backup_password]
+    volumes: ["media:/media", "backups:/backups"]
+    networks: [data, front]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+volumes:
+  certificates:
+  backups:
+
+secrets:
+  backup_password: { file: infra/secrets/backup_password }

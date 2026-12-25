@@ -1,12 +1,13 @@
 {
 	admin off
 }
-:80 {
+{$SITE_ADDRESS::80} {
 	header {
 		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		Referrer-Policy no-referrer
 		X-Content-Type-Options nosniff
 		-Server
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
 	}
 	# Videos arrive in pieces of up to 8 MB.
 	@pieces {
