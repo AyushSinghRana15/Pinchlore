@@ -1,26 +1,51 @@
-// npm run keys: sends one tiny paid request per filled-in key. Never prints a key.
-const names = ["OPENCODE_API_KEY", "OPENCODE_API_KEY_VIDEO", "OPENCODE_API_KEY_SPEECH", "OPENCODE_API_KEY_TESTS"];
+// npm run keys: asks OpenRouter about each key (free), then sends one tiny paid request with the main key.
+// Never prints a key.
+const names = ["OPENROUTER_API_KEY", "OPENROUTER_API_KEY_VIDEO", "OPENROUTER_API_KEY_SPEECH", "OPENROUTER_API_KEY_TESTS"];
+const MODEL = "anthropic/claude-haiku-5.5";
 let failed = false;
+
+async function call(path, key, body) {
+  const res = await fetch(`https://openrouter.ai/api/v1/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const json = await res.json().catch(() => ({}));
+  return { ok: res.ok && !json.error, problem: `failed (${res.status}) ${json.error?.message ?? ""}`, data: json.data ?? json };
+}
+
 for (const name of names) {
   const key = process.env[name]?.trim();
+  const main = name === names[0];
   if (!key) {
-    const main = name === names[0];
     console.log(`${name}: ${main ? "empty (required)" : "empty, will use the main key"}`);
     failed ||= main;
     continue;
   }
+  // Another company's key is never sent to OpenRouter.
+  if (!key.startsWith("sk-or-")) {
+    console.log(`${name}: not an OpenRouter key, which starts with sk-or- (not sent)`);
+    failed = true;
+    continue;
+  }
   try {
-    const res = await fetch("https://opencode.ai/inference/anthropic/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 200, output_config: { effort: "low" }, messages: [{ role: "user", content: "Reply with OK." }] }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    const body = await res.json().catch(() => ({}));
-    console.log(`${name}: ${res.ok ? "works" : `failed (${res.status}) ${body.error?.message ?? ""}`}`);
-    failed ||= !res.ok;
+    const about = await call("key", key);
+    if (!about.ok) { console.log(`${name}: ${about.problem}`); failed = true; continue; }
+    const { is_free_tier, limit_remaining, free_model_daily_requests: free } = about.data;
+    const notes = [
+      is_free_tier ? "no credits bought yet" : "credits bought",
+      limit_remaining != null && `$${limit_remaining} left on this key's limit`,
+      free && `${free.remaining} of ${free.limit} free-model requests left today`,
+    ].filter(Boolean);
+    console.log(`${name}: valid (${notes.join(", ")})`);
+    if (main) {
+      const reply = await call("chat/completions", key, { model: MODEL, max_tokens: 200, provider: { zdr: true }, messages: [{ role: "user", content: "Reply with OK." }] });
+      console.log(`  ${MODEL}: ${reply.ok ? "works" : reply.problem}`);
+      failed ||= !reply.ok;
+    }
   } catch (error) {
-    console.log(`${name}: could not reach OpenCode (${error.name})`);
+    console.log(`${name}: could not reach OpenRouter (${error.name})`);
     failed = true;
   }
 }

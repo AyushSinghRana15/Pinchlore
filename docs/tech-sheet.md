@@ -15,7 +15,7 @@ Pinchlore. Decided 2026-12-25. Goal: **portfolio project**, so clear architectur
 | Database | PostgreSQL with row-level security | You | The database itself blocks access across families |
 | Data access | SQLAlchemy, Alembic migrations | Default | Standard and testable |
 | Orchestration | Temporal, Python SDK | You | Requests can wait days and survive restarts |
-| AI model | Claude Haiku 5.5 through OpenCode, Anthropic SDK | You | Low cost; reads images; returns structured data |
+| AI model | Claude Haiku 5.5 through OpenRouter | You | Low cost; reads images; returns structured data |
 | Speech to text | Behind one interface; test, then choose | You | Accuracy on your languages is unknown |
 | Video | FFmpeg in a separate worker | Default | Heavy work can't slow the API |
 | Uploads | Resumable uploads (tus protocol) | Default | Long phone videos survive a lost connection |
@@ -80,7 +80,9 @@ Each amount or time links to the transcript or answer it came from. `ai_calls` s
 
 ## AI
 
-- **Address:** `https://opencode.ai/inference/anthropic/v1/messages`, model `claude-haiku-5-5`.
+- **Address:** `https://openrouter.ai/api/v1/chat/completions`, model `anthropic/claude-haiku-5.5`.
+- **Privacy:** every request sets `provider.zdr: true`, so OpenRouter only uses providers that don't store it.
+- **Free models** can be tried on made-up recipes. Real family data never goes to them.
 - **Price:** $0.10 in and $0.50 out per million tokens. Requests over 100,000 tokens cost five times more, so the app keeps each one below that.
 - **Estimated cost:** a few US cents per dish. To be measured.
 - **Quality risk:** Haiku is the smallest Claude model. A test set of real dishes decides whether it is good enough. The model name is a setting, so upgrading is easy.
@@ -91,10 +93,10 @@ Each amount or time links to the transcript or answer it came from. `ai_calls` s
 
 | Setting | Used for |
 |---|---|
-| `OPENCODE_API_KEY` | Chat replies; also used when another line is empty |
-| `OPENCODE_API_KEY_VIDEO` | Studying videos |
-| `OPENCODE_API_KEY_SPEECH` | Speech to text |
-| `OPENCODE_API_KEY_TESTS` | Quality tests |
+| `OPENROUTER_API_KEY` | Chat replies; also used when another line is empty |
+| `OPENROUTER_API_KEY_VIDEO` | Studying videos |
+| `OPENROUTER_API_KEY_SPEECH` | Speech to text |
+| `OPENROUTER_API_KEY_TESTS` | Quality tests |
 
 Separate keys show what each job costs and can be replaced one at a time. The app doesn't switch keys to get past a limit: it waits and retries. More capacity comes from credits and a higher limit on the same account.
 
@@ -102,8 +104,8 @@ Separate keys show what each job costs and can be replaced one at a time. The ap
 
 | Option | Price | Note |
 |---|---|---|
-| Whisper large v3 turbo, OpenCode | $0.0002 a minute | Cheapest |
-| Whisper large v3, OpenCode | $0.00045 a minute | May be more accurate |
+| Whisper large v3 turbo, OpenRouter | $0.0002 a minute | Cheapest |
+| Whisper large v3, OpenRouter | $0.00045 a minute | May be more accurate |
 | faster-whisper on our server | No fee | Private, but slow without a GPU |
 
 Test on at least 5 real recordings per language. Compare wrong words, especially ingredients, amounts and times.
@@ -111,7 +113,7 @@ Test on at least 5 real recordings per language. Compare wrong words, especially
 ## Privacy
 
 - Relatives agree before their first upload. The screen says who sees the video and which services process it.
-- OpenCode says Anthropic requests are kept for 30 days. The app must tell families this.
+- Chats, video stills and speech go only to AI providers with zero data retention. The app names OpenRouter and tells families this.
 - Location and other metadata are removed from videos.
 - Logs and traces hold IDs and timings, never chats, recipes or keys.
 - Deleting a recipe removes its video and history. Backups expire after 30 days.

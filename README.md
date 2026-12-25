@@ -104,7 +104,7 @@ cd backend
 uv run pytest
 ```
 
-**OpenCode keys** aren't used by any feature yet. To get ready, copy `.env.example` to `.env`, paste your keys there, and check them from the main folder. The check sends one tiny paid request per key.
+**OpenRouter keys** aren't used by any feature yet. To get ready, copy `.env.example` to `.env`, paste your keys there, and check them from the main folder. Checking is free, apart from one tiny paid request with the main key.
 
 ```bash
 npm run keys
@@ -116,9 +116,9 @@ These are held back by outside rules. Checked on 2026-12-25.
 
 | Item | The rule | Using instead | To unblock |
 |---|---|---|---|
-| OpenCode free models | [Free chat models require OpenCode](https://opencode.ai/docs/zen); other apps must use paid ones | Claude Haiku 5.5, paid, through OpenCode | A rule change or written permission |
-| Extra capacity from several OpenCode accounts | [The terms](https://opencode.ai/legal/terms-of-service) ban using multiple accounts to get around limits | Several keys in one account, one per job | More credits or a higher limit |
+| OpenRouter's free models for real families | [Free requests are limited](https://openrouter.ai/docs/faq) to 50 a day, or 1,000 once you've bought 10 credits, and [some providers may train on what you send](https://openrouter.ai/docs/guides/privacy/provider-logging) | Claude Haiku 5.5, paid, with providers that don't store requests | A free model with the same privacy |
+| Extra capacity from several OpenRouter accounts | [The terms](https://openrouter.ai/terms) ban multiple accounts, and [extra keys don't raise limits](https://openrouter.ai/docs/api/reference/limits) | Several keys in one account, one per job | More credits |
 | WhatsApp | [Meta limits general-purpose AI assistants](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing/ai-providers) to certain countries, and it is unclear whether a recipe helper counts | Web app notifications | Meta's answer in writing |
 | Sign-in codes by SMS | Some countries require sender registration | One-time invite links | A launch country and SMS provider |
 
-Before real families use it, two things need checking: that OpenCode's terms allow an app like this for other people, and the privacy law for family videos in each launch country.
+Before real families use it, two things need checking: OpenRouter's terms for an app used by other people, and the privacy law for family videos in each launch country.
