@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import AfterValidator, BaseModel, StringConstraints
 from sqlalchemy import text
 
+from . import library, push, uploads
 from .auth import (
     Db,
     Me,
@@ -25,8 +26,9 @@ from .auth import (
     start_session,
 )
 from .config import settings
-from .db import Database, use_family
+from .db import Database, one, rows, run, the, use_family
 from .live import Live, changed
+from .media import Storage
 from .outbox import emit
 
 HEARTBEAT = 25.0
@@ -37,6 +39,7 @@ FAMILIES_PER_HOUR = 10
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.db = Database(settings())
     app.state.live = Live(settings())
+    app.state.storage = Storage(settings().media_root)
     app.state.created = defaultdict(deque)
     app.state.live.start()
     yield
@@ -45,6 +48,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Pinchlore API", version="0.1.0", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+
+app.include_router(uploads.router)
+app.include_router(library.router)
+app.include_router(push.router)
 
 
 @app.middleware("http")
@@ -92,10 +100,18 @@ class Member(Person):
     joined: bool
 
 
+class Wanted(BaseModel):
+    recipe_id: UUID
+    dish: str
+
+
 class Family(BaseModel):
     name: str
     agent_name: str
     practice: bool  # replies are scripted, not from the AI
+    video_wanted: Wanted | None  # what this person is being asked to film
+    agreed: bool  # to how recordings are used
+    push_key: str | None
     me: UUID
     members: list[Member]
 
@@ -119,12 +135,21 @@ class NewMessage(BaseModel):
     client_id: UUID
 
 
+class Clips(BaseModel):
+    lesson: UUID | None
+    lesson_seconds: float | None
+    attempt: UUID
+    attempt_seconds: float | None
+
+
 class Message(BaseModel):
     id: int
     sender: Literal["member", "agent"]
     body: str
     recipe_id: UUID | None
     card: bool  # show the recipe with this message
+    recording: UUID | None  # a voice message
+    clips: Clips | None  # a question about someone's try, with both videos
     created_at: datetime
 
 
@@ -191,21 +216,63 @@ async def get_family(me: SignedIn, db: Db) -> Family:
             SELECT id, name, relation, language, organiser,
                    EXISTS (SELECT 1 FROM sessions s WHERE s.member_id = m.id) AS joined
             FROM members m ORDER BY created_at, id"""))).mappings()
+        mine = await the(conn, "SELECT video_consent_at IS NOT NULL AS agreed FROM members WHERE id = :m", m=me.member_id)
+        wanted = await one(conn, """SELECT r.id, r.dish FROM requests q JOIN recipes r ON r.id = q.recipe_id
+                                    WHERE q.teacher_id = :m AND q.state = 'waiting_video'""", m=me.member_id)
         return Family(
+            video_wanted=Wanted(recipe_id=wanted.id, dish=wanted.dish) if wanted else None,
+            agreed=mine.agreed, push_key=push.public_key(settings()),
             name=family.name, agent_name=family.agent_name, me=me.member_id, practice=settings().ai_mode == "scripted",
             members=[Member(**m) for m in members],
         )
 
 
 class MySettings(BaseModel):
-    timezone: Timezone
+    timezone: Timezone | None = None
+    agree_to_recordings: Literal[True] | None = None
+
+
+class Farewell(BaseModel):
+    name: Short  # typed by hand, to be sure
 
 
 @app.post("/api/me", status_code=204)
 async def update_me(new: MySettings, me: SignedIn, db: Db) -> None:
-    """Keeps reminders in this person's daytime."""
     async with db.family(me.family_id) as conn:
-        await conn.execute(text("UPDATE members SET timezone = :t WHERE id = :m"), {"t": new.timezone, "m": me.member_id})
+        if new.timezone:  # keeps reminders in this person's daytime
+            await run(conn, "UPDATE members SET timezone = :t WHERE id = :m", t=new.timezone, m=me.member_id)
+        if new.agree_to_recordings:
+            await run(conn, "UPDATE members SET video_consent_at = coalesce(video_consent_at, now()) WHERE id = :m", m=me.member_id)
+
+
+@app.post("/api/me/delete", status_code=204)
+async def delete_me(goodbye: Farewell, me: SignedIn, db: Db) -> None:
+    """Removes this person, every recipe they taught, and all their messages and recordings."""
+    if me.organiser:
+        raise HTTPException(409, "You run this family's space. You can delete the whole space instead.")
+    async with db.family(me.family_id) as conn:
+        name = (await the(conn, "SELECT name FROM members WHERE id = :m", m=me.member_id)).name
+        if goodbye.name.lower() != name.lower():
+            raise HTTPException(422, "That isn't your name.")
+        for c in await rows(conn, """SELECT id FROM recordings WHERE member_id = :m
+                                     OR recipe_id IN (SELECT id FROM recipes WHERE teacher_id = :m)""", m=me.member_id):
+            await emit(conn, me.family_id, "remove", ref=c.id)
+        for q in await rows(conn, "SELECT id FROM requests WHERE teacher_id = :m AND closed_at IS NULL", m=me.member_id):
+            await emit(conn, me.family_id, "reply", ref=q.id)
+        await run(conn, "DELETE FROM members WHERE id = :m", m=me.member_id)
+
+
+@app.post("/api/family/delete", status_code=204)
+async def delete_family(goodbye: Farewell, me: Organiser, db: Db) -> None:
+    """Removes everything the family ever saved."""
+    async with db.family(me.family_id) as conn:
+        name = (await the(conn, "SELECT name FROM families")).name
+        if goodbye.name.lower() != name.lower():
+            raise HTTPException(422, "That isn't your family's name.")
+        for q in await rows(conn, "SELECT id FROM requests WHERE closed_at IS NULL"):
+            await emit(conn, me.family_id, "reply", ref=q.id)
+        await emit(conn, me.family_id, "remove")
+        await run(conn, "DELETE FROM families WHERE id = :f", f=me.family_id)
 
 
 @app.post("/api/members", status_code=201)
@@ -280,8 +347,14 @@ async def get_messages(me: SignedIn, db: Db, after: int = 0) -> list[Message]:
     """The newest 200 messages in this member's own private chat."""
     async with db.family(me.family_id) as conn:
         rows = (await conn.execute(
-            text("""SELECT id, sender, body, recipe_id, card, created_at FROM messages
-                    WHERE member_id = :m AND id > :after ORDER BY id DESC LIMIT 200"""),
+            text("""SELECT m.id, m.sender, m.body, m.recipe_id, m.card, m.created_at,
+                           CASE WHEN c.kind = 'voice' THEN c.id END AS recording,
+                           CASE WHEN q.attempt_id IS NOT NULL THEN jsonb_build_object(
+                               'attempt', q.attempt_id, 'attempt_seconds', q.attempt_seconds, 'lesson_seconds', q.lesson_seconds,
+                               'lesson', (SELECT id FROM recordings l WHERE l.recipe_id = q.recipe_id AND l.kind = 'lesson'
+                                          AND l.state = 'ready' ORDER BY l.created_at DESC LIMIT 1)) END AS clips
+                    FROM messages m LEFT JOIN recordings c ON c.id = m.recording_id LEFT JOIN questions q ON q.id = m.question_id
+                    WHERE m.member_id = :m AND m.id > :after ORDER BY m.id DESC LIMIT 200"""),
             {"m": me.member_id, "after": after},
         )).mappings()
         return [Message(**r) for r in rows][::-1]

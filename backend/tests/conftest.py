@@ -15,11 +15,12 @@ ORIGIN = "http://pinchlore.test"
 
 
 @pytest.fixture(scope="session")
-def pg() -> Iterator[dict]:
+def pg(tmp_path_factory) -> Iterator[dict]:
     with PostgresContainer("postgres:18-alpine", username="postgres", password="owner", dbname="pinchlore") as c:
         env = {
             "DB_HOST": c.get_container_host_ip(), "DB_PORT": str(c.get_exposed_port(5432)),
             "DB_OWNER_PASSWORD": "owner", "DB_APP_PASSWORD": "it's a test", "DB_RELAY_PASSWORD": "relay", "PUBLIC_URL": ORIGIN,
+            "MEDIA_ROOT": str(tmp_path_factory.mktemp("media")),
         }
         os.environ.update(env)
         from app.config import settings
@@ -86,13 +87,17 @@ class Agents:
     async def _serve(self) -> None:
         from temporalio.testing import WorkflowEnvironment
 
-        from app.brain import ScriptedBrain
+        from app.brain import ScriptedBrain, ScriptedSpeech
         from app.config import settings
-        from app.worker import serve
+        from app.db import Database
+        from app.worker import agent_worker, media_worker
 
-        self.brain = ScriptedBrain()
+        s = settings()
+        db = Database(s)
+        self.brain, self.speech = ScriptedBrain(), ScriptedSpeech()
         async with await WorkflowEnvironment.start_time_skipping() as self.env:
-            async with serve(settings(), self.env.client, self.brain):
+            client = self.env.client
+            async with agent_worker(s, client, db, self.brain), media_worker(s, client, db, self.brain, self.speech):
                 self.ready.set()
                 await self.stopping.wait()
 

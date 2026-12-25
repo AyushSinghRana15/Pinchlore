@@ -10,13 +10,17 @@ import logging
 
 import psycopg
 from temporalio.client import Client
+from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
 
-from .agent import MemberRef
+from .agent import MemberRef, RecordingRef
 from .config import Settings
 from .db import RELAY_ROLE
 from .outbox import CHANNEL
-from .workflows import QUEUE, Conversation, RelativeInbox
+from .push import PushRef
+from .recordings import FilesRef
+from .telemetry import outbox_waiting
+from .workflows import QUEUE, Attempt, Conversation, Notify, RelativeInbox, RemoveFiles
 
 log = logging.getLogger(__name__)
 
@@ -33,6 +37,17 @@ async def deliver(client: Client, kind: str, family_id: str, member_id: str, ref
         except RPCError as error:
             if error.status != RPCStatusCode.NOT_FOUND:  # not found: it already finished
                 raise
+    else:
+        # These run once. A repeat delivery finds the first one already there.
+        with contextlib.suppress(WorkflowAlreadyStartedError):
+            if kind == "attempt":
+                await client.start_workflow(
+                    Attempt.run, RecordingRef(family_id, member_id, ref), id=f"attempt-{ref}", task_queue=QUEUE)
+            elif kind == "push":
+                await client.start_workflow(Notify.run, PushRef(family_id, member_id), id=f"push-{ref}", task_queue=QUEUE)
+            elif kind == "remove":
+                await client.start_workflow(
+                    RemoveFiles.run, FilesRef(family_id, ref), id=f"remove-{ref or family_id}", task_queue=QUEUE)
 
 
 async def relay(s: Settings, client: Client) -> None:
@@ -47,6 +62,7 @@ async def relay(s: Settings, client: Client) -> None:
                     batch = await (await conn.execute(
                         "SELECT id, kind, family_id::text, coalesce(member_id::text, ''), ref FROM outbox ORDER BY id LIMIT 100"
                     )).fetchall()
+                    outbox_waiting.set(len(batch))
                     for event, *rest in batch:
                         await deliver(client, *rest)
                         await conn.execute("DELETE FROM outbox WHERE id = %s", [event])

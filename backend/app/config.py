@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     temporal_address: str = "localhost:7233"
     # "scripted" replies are free and offline. "live" uses the AI model.
     ai_mode: Literal["scripted", "live"] = "scripted"
+    ai_model: str = "anthropic/claude-haiku-5.5"
+    speech_model: str = "openai/whisper-large-v3-turbo"
+    # One key per job shows what each costs. An empty one falls back to the main key.
+    openrouter_api_key: SecretStr = SecretStr("")
+    openrouter_api_key_video: SecretStr = SecretStr("")
+    openrouter_api_key_speech: SecretStr = SecretStr("")
+    daily_budget_usd: float = 0.50  # for each family
+    media_root: str = "/media"
+    # Signs notifications. Empty turns them off.
+    vapid_private_key: SecretStr = SecretStr("")
     # The address people type. Used to block requests from other sites and to decide on secure cookies.
     public_url: str = "http://localhost:4310"
     agent_name: str = "Pip"

@@ -31,6 +31,11 @@ ENGLISH = {
     "trouble": "I'm having trouble at the moment. I've kept what you sent and I'll keep trying.",
     "bad_video": "I couldn't open that file as a video. Could you try sending it again?",
     "long_video": "That video is over {minutes} minutes. Could you send a shorter one?",
+    "attempt_ready": "I watched your {dish}. I noticed something you may want to ask {name} about. Have a look and choose.",
+    "attempt_same": "I watched your {dish} and it looks very close to how {name} makes it. Nicely done.",
+    "attempt_unseen": "I couldn't compare your {dish}, because {name} explained it in words and there's no video to compare with. "
+                      "You can still ask me anything about it.",
+    "notify": "You have a new message.",
     "bad_voice": "I couldn't make out that voice message. Could you try again, or type it?",
 }
 
@@ -43,6 +48,13 @@ class Phrasebook:
     def __init__(self, brain: Brain) -> None:
         self._brain = brain
         self._books: dict[str, dict[str, str]] = {"english": ENGLISH}
+
+    @classmethod
+    def english(cls) -> "Phrasebook":
+        """For places that only write words someone else already chose."""
+        from .brain import ScriptedBrain
+
+        return cls(ScriptedBrain())
 
     async def load(self, languages: set[str]) -> None:
         for language in {x.strip().lower() for x in languages} - self._books.keys():

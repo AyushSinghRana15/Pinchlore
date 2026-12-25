@@ -34,6 +34,7 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:4310}
       AI_MODE: ${AI_MODE:-scripted}
     secrets: [db_app_password]
+    volumes: ["media:/media"]
     networks: [data, front]
     depends_on: { migrate: { condition: service_completed_successfully } }
     healthcheck:
@@ -53,8 +54,30 @@ services:
       TEMPORAL_ADDRESS: temporal:7233
       AI_MODE: ${AI_MODE:-scripted}
     secrets: [db_app_password, db_relay_password]
+    volumes: ["media:/media:ro"]
     networks: [data, front]
     depends_on: { migrate: { condition: service_completed_successfully }, temporal-namespace: { condition: service_completed_successfully } }
+    restart: unless-stopped
+
+  # Opens untrusted videos, so it is kept apart, can't change its own files and has fixed limits.
+  media:
+    image: pinchlore-api
+    build: backend
+    command: ["python", "-m", "app.worker", "media"]
+    environment:
+      DB_HOST: db
+      TEMPORAL_ADDRESS: temporal:7233
+      AI_MODE: ${AI_MODE:-scripted}
+    secrets: [db_app_password]
+    volumes: ["media:/media"]
+    networks: [data, front]
+    depends_on: { migrate: { condition: service_completed_successfully }, temporal-namespace: { condition: service_completed_successfully } }
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 2
+    mem_limit: 1500m
     restart: unless-stopped
 
   temporal-schema:
@@ -108,6 +131,7 @@ networks:
 
 volumes:
   db:
+  media:
 
 secrets:
   db_owner_password: { file: infra/secrets/db_owner_password }

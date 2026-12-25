@@ -22,6 +22,7 @@ from .brain import (
     Answered,
     AnswerInput,
     Brain,
+    CompareInput,
     Frame,
     Guide,
     Line,
@@ -36,12 +37,16 @@ from .brain import (
 )
 from .db import Database, one, rows, run, the
 from .live import changed
+from .media import Storage
+from .openrouter import paying
 from .outbox import emit
 from .phrases import Phrasebook
+from .telemetry import questions_closed, recipes_done
 
 MAX_QUESTIONS = 5
 OPEN = "('waiting_video', 'processing', 'studying', 'asking')"
 ENDED = "('done', 'declined', 'expired')"
+MEMBERS = "SELECT id, name, relation, language, timezone FROM members ORDER BY created_at, id"
 DAY_STARTS, DAY_ENDS = time(9), time(20)
 
 
@@ -49,6 +54,13 @@ DAY_STARTS, DAY_ENDS = time(9), time(20)
 class MemberRef:
     family_id: str
     member_id: str
+
+
+@dataclass(frozen=True)
+class RecordingRef:
+    family_id: str
+    member_id: str
+    recording_id: str
 
 
 @dataclass(frozen=True)
@@ -108,36 +120,43 @@ REQUEST = """SELECT q.id, q.recipe_id, q.teacher_id, q.kind, q.state, r.dish, r.
 
 
 class Agent:
-    def __init__(self, db: Database, brain: Brain) -> None:
-        self.db, self.brain, self.book = db, brain, Phrasebook(brain)
+    def __init__(self, db: Database, brain: Brain, storage: Storage, book: Phrasebook) -> None:
+        self.db, self.brain, self.storage, self.book = db, brain, storage, book
 
     async def _members(self, conn: AsyncConnection) -> Sequence[Row[Any]]:
-        return await rows(conn, "SELECT id, name, relation, language, timezone FROM members ORDER BY created_at, id")
+        return await rows(conn, MEMBERS)
 
     # ---- messages ----
 
     @activity.defn
-    async def handle_next(self, ref: MemberRef) -> bool:
-        """Handles this member's oldest waiting message. Returns False when there is none."""
+    async def handle_next(self, ref: MemberRef) -> str:
+        """Handles this member's oldest waiting message.
+
+        Returns "done", "none" when nothing waits, or "voice" when it must be turned into words first.
+        """
         family_id, me = UUID(ref.family_id), UUID(ref.member_id)
         async with self.db.family(family_id) as conn:
-            message = await one(conn, """SELECT id, body FROM messages WHERE member_id = :m AND sender = 'member'
-                                         AND handled_at IS NULL ORDER BY id LIMIT 1""", m=me)
+            message = await one(conn, """SELECT m.id, m.body, c.state AS voice FROM messages m
+                LEFT JOIN recordings c ON c.id = m.recording_id
+                WHERE m.member_id = :m AND m.sender = 'member' AND m.handled_at IS NULL ORDER BY m.id LIMIT 1""", m=me)
             if message is None:
-                return False
+                return "none"
+            if message.voice == "uploaded":
+                return "voice"
             members = await self._members(conn)
             given, qa = await self._scene(conn, members, me, message)
-        route = await self.brain.route(given)
         answer: Answer | None = None
-        if route.kind == "guide_question" and route.guide_id in qa:
-            guide, answered, teacher = qa[route.guide_id]
-            answer = await self.brain.answer(AnswerInput(
-                question=message.body, guide=guide, qa=answered, asker=given.member, teacher=teacher))
-        await self.book.load({m.language for m in members})
+        with paying(family_id):
+            route = await self.brain.route(given)
+            if route.kind == "guide_question" and route.guide_id in qa:
+                guide, answered, teacher = qa[route.guide_id]
+                answer = await self.brain.answer(AnswerInput(
+                    question=message.body, guide=guide, qa=answered, asker=given.member, teacher=teacher))
+            await self.book.load({m.language for m in members})
         async with self.db.family(family_id) as conn:
             if await run(conn, "UPDATE messages SET handled_at = now() WHERE id = :i AND handled_at IS NULL", i=message.id):
                 await self._act(Desk(conn, family_id, members, self.book), me, message.body, route, answer)
-        return True
+        return "done"
 
     async def _scene(
         self, conn: AsyncConnection, members: Sequence[Row[Any]], me: UUID, message: Row[Any]
@@ -199,6 +218,7 @@ class Agent:
             asked = await one(conn, """UPDATE questions SET answer = :a, skipped = :s, answered_at = now()
                 WHERE request_id = :r AND sent_at IS NOT NULL AND answered_at IS NULL RETURNING asked_by""",
                 a=None if skipped else text, s=skipped, r=task.id)
+            questions_closed.add(1, {"how": "skipped" if skipped else "answered"})
             if skipped and task.kind == "question":
                 await desk.close(task.id, "declined")
                 await desk.say(me, "declined")
@@ -290,7 +310,8 @@ class Agent:
         family_id = UUID(ref.family_id)
         async with self.db.family(family_id) as conn:
             members = await self._members(conn)
-        await self.book.load({m.language for m in members})
+        with paying(family_id):
+            await self.book.load({m.language for m in members})
         async with self.db.family(family_id) as conn:
             desk = Desk(conn, family_id, members, self.book)
             task = await self._lock(conn, ref)
@@ -349,8 +370,16 @@ class Agent:
                 desk = Desk(conn, UUID(ref.family_id), await self._members(conn), self.book)
                 await desk.say(task.teacher_id, "trouble")
 
-    async def _frames(self, family_id: UUID, recipe_id: UUID, conn: AsyncConnection) -> tuple[list[Said], list[Frame]]:
-        return [], []
+    @activity.defn
+    async def acknowledge(self, ref: RequestRef) -> None:
+        async with self.db.family(UUID(ref.family_id)) as conn:
+            task = await self._lock(conn, ref)
+            if task:
+                desk = Desk(conn, UUID(ref.family_id), await self._members(conn), self.book)
+                await desk.say(task.teacher_id, "video_received", recipe=task.recipe_id)
+
+    def _pictures(self, family_id: UUID, recording_id: UUID) -> list[Frame]:
+        return [Frame(seconds=at, jpeg=p.read_bytes()) for at, p in self.storage.frames(family_id, recording_id)]
 
     @activity.defn
     async def study(self, ref: RequestRef) -> str:
@@ -365,32 +394,43 @@ class Agent:
             teacher = people[task.teacher_id]
             asked = await rows(conn, """SELECT id, request_id, body, answer, asked_by FROM questions
                                         WHERE recipe_id = :r AND answered_at IS NOT NULL ORDER BY answered_at""", r=task.recipe_id)
-            previous = await one(conn, "SELECT guide FROM recipe_versions WHERE recipe_id = :r ORDER BY id DESC LIMIT 1",
+            previous = await one(conn, "SELECT id, guide FROM recipe_versions WHERE recipe_id = :r ORDER BY id DESC LIMIT 1",
                                  r=task.recipe_id)
+            # Amounts the teacher saved by hand are confirmed, so they are never flagged again.
+            confirmed = await one(conn, """SELECT guide::text AS words FROM recipe_versions WHERE recipe_id = :r
+                                           AND edited_by IS NOT NULL ORDER BY id DESC LIMIT 1""", r=task.recipe_id)
             askers = await Desk(conn, family_id, members, self.book).askers(task)
-            transcript, frames = await self._frames(family_id, task.recipe_id, conn)
+            lesson = await one(conn, """SELECT id, transcript FROM recordings WHERE recipe_id = :r AND kind = 'lesson'
+                                        AND state = 'ready' ORDER BY created_at DESC LIMIT 1""", r=task.recipe_id)
         follow_up = task.kind == "question"
+        transcript = [Said.model_validate(x) for x in lesson.transcript] if lesson else []
+        # A follow-up improves the finished recipe, so the pictures aren't needed again.
+        frames = self._pictures(family_id, lesson.id) if lesson and not follow_up else []
         # A finished recipe stays in the language it was written in.
         reader = people[askers[0]] if askers else teacher
         qa = [Answered(question=q.body, answer=q.answer or "(preferred not to answer)") for q in asked]
         left = 0 if follow_up else max(0, MAX_QUESTIONS - sum(q.request_id == task.id for q in asked))
         old = Guide.model_validate(previous.guide) if previous else None
-        result = await self.brain.study(StudyInput(
-            dish=task.dish, teacher=teacher, guide_language="the same language as previous" if follow_up else reader.language,
-            notes=task.notes, transcript=transcript, frames=frames, qa=qa, previous=old, questions_left=left))
         latest = asked[-1] if asked else None
         answer = latest.answer if latest else None
-        if follow_up and answer and reader.language.lower() != teacher.language.lower():
-            answer = (await self.brain.translate({"answer": answer}, reader.language)).get("answer", answer)
-        await self.book.load({m.language for m in members})
+        with paying(family_id, task.recipe_id):
+            result = await self.brain.study(StudyInput(
+                dish=task.dish, teacher=teacher, guide_language="the same language as previous" if follow_up else reader.language,
+                notes=task.notes, transcript=transcript, frames=frames, qa=qa, previous=old, questions_left=left))
+            if follow_up and answer and reader.language.lower() != teacher.language.lower():
+                answer = (await self.brain.translate({"answer": answer}, reader.language)).get("answer", answer)
+            await self.book.load({m.language for m in members})
 
-        said = " ".join([task.notes, *(s.text for s in transcript), *(x.answer for x in qa)])
+        said = " ".join([task.notes, *(s.text for s in transcript), *(x.answer for x in qa), confirmed.words if confirmed else ""])
         guide = result.guide.model_dump(mode="json") | {"check": to_check(result.guide, said)}
         async with self.db.family(family_id) as conn:
             now = await self._lock(conn, ref)
             if now is None or now.state != "studying":
                 return str(now.state) if now else "gone"
             if now.notes != task.notes:  # they added something while the AI was working
+                return "studying"
+            newest = await one(conn, "SELECT max(id) AS id FROM recipe_versions WHERE recipe_id = :r", r=task.recipe_id)
+            if newest and newest.id != (previous.id if previous else None):  # the teacher corrected it meanwhile
                 return "studying"
             desk = Desk(conn, family_id, members, self.book)
             reason = f"{teacher.name} answered: {latest.body}" if latest else "First version"
@@ -407,6 +447,7 @@ class Agent:
                 await desk.say(latest.asked_by, "answer", name=teacher.name, answer=answer or "", recipe=task.recipe_id, card=True)
                 return "done"
             await run(conn, "UPDATE recipes SET published_at = coalesce(published_at, now()) WHERE id = :r", r=task.recipe_id)
+            recipes_done.add(1)
             await desk.say(task.teacher_id, "saved", title=result.guide.title, recipe=task.recipe_id, card=True)
             for asker in askers:
                 await desk.say(asker, "ready", name=teacher.name, title=result.guide.title, recipe=task.recipe_id, card=True)
@@ -417,6 +458,41 @@ class Agent:
         await run(conn, "INSERT INTO recipe_versions (family_id, recipe_id, guide, reason) VALUES (:f, :r, CAST(:g AS jsonb), :w)",
                   f=family_id, r=recipe_id, g=json.dumps(guide, ensure_ascii=False), w=reason[:500])
 
+    @activity.defn
+    async def compare(self, ref: RecordingRef) -> None:
+        """Looks for what a learner did differently. The learner decides what is worth asking about."""
+        family_id = UUID(ref.family_id)
+        async with self.db.family(family_id) as conn:
+            tried = await one(conn, """SELECT c.id, c.member_id, c.recipe_id, c.transcript, r.dish, r.teacher_id, v.guide,
+                    (SELECT id FROM recordings l WHERE l.recipe_id = r.id AND l.kind = 'lesson' AND l.state = 'ready'
+                     ORDER BY created_at DESC LIMIT 1) AS lesson
+                FROM recordings c JOIN recipes r ON r.id = c.recipe_id
+                JOIN LATERAL (SELECT guide FROM recipe_versions WHERE recipe_id = r.id ORDER BY id DESC LIMIT 1) v ON true
+                WHERE c.id = :c AND c.state = 'ready' AND c.differences IS NULL""", c=UUID(ref.recording_id))
+            if tried is None:
+                return
+            members = await self._members(conn)
+            answers = await rows(conn, "SELECT body, answer FROM questions WHERE recipe_id = :r AND answer IS NOT NULL",
+                                 r=tried.recipe_id)
+        people = {m.id: person(m) for m in members}
+        noticed: list[dict[str, Any]] = []
+        with paying(family_id, tried.recipe_id):
+            await self.book.load({m.language for m in members})
+            if tried.lesson:
+                found = await self.brain.compare(CompareInput(
+                    dish=tried.dish, learner=people[tried.member_id], teacher=people[tried.teacher_id],
+                    guide=Guide.model_validate(tried.guide), qa=[Answered(question=a.body, answer=a.answer) for a in answers],
+                    lesson=self._pictures(family_id, tried.lesson), attempt=self._pictures(family_id, tried.id),
+                    attempt_said=[Said.model_validate(x) for x in tried.transcript]))
+                noticed = [d.model_dump() for d in found.differences[:4]]
+        key = "attempt_unseen" if not tried.lesson else "attempt_ready" if noticed else "attempt_same"
+        async with self.db.family(family_id) as conn:
+            if await run(conn, "UPDATE recordings SET differences = CAST(:d AS jsonb) WHERE id = :c AND differences IS NULL",
+                         d=json.dumps(noticed, ensure_ascii=False), c=tried.id):
+                desk = Desk(conn, family_id, members, self.book)
+                await desk.say(tried.member_id, key, dish=tried.dish, name=people[tried.teacher_id].name,
+                               recipe=tried.recipe_id, card=True)
+
     def steps(self) -> list[Any]:
-        return [self.handle_next, self.apologise, self.next_request, self.request_state, self.open_request,
-                self.reminder_wait, self.remind, self.expire, self.trouble, self.study]
+        return [self.handle_next, self.apologise, self.next_request, self.request_state, self.open_request, self.acknowledge,
+                self.reminder_wait, self.remind, self.expire, self.trouble, self.study, self.compare]

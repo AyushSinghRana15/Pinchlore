@@ -5,8 +5,14 @@ requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.20",
   "fastapi>=0.168",
+  "httpx>=0.29",
+  "opentelemetry-exporter-otlp-proto-http",
+  "opentelemetry-instrumentation-fastapi",
+  "opentelemetry-instrumentation-logging",
+  "opentelemetry-sdk>=1.46",
   "psycopg[binary]>=3.3",
   "pydantic-settings>=2.16",
+  "pywebpush>=2.5",
   "sqlalchemy[asyncio]>=2.1",
   "temporalio>=1.38",
   "tzdata",
@@ -14,7 +20,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.29", "mypy>=2.5", "pytest>=9.2", "pytest-xdist", "ruff>=0.17", "testcontainers[postgres]"]
+dev = ["mypy>=2.5", "pytest>=9.2", "pytest-xdist", "ruff>=0.17", "testcontainers[postgres]"]
 
 [tool.ruff]
 line-length = 135
@@ -24,10 +30,16 @@ ignore = ["B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
 "app/agent.py" = ["S608"]  # only constants from this file are joined into queries
+"app/library.py" = ["S608"]
+"app/openrouter.py" = ["E501"]  # prompts
 
 [tool.mypy]
 strict = true
 files = ["app"]
+
+[[tool.mypy.overrides]]
+module = ["pywebpush.*", "py_vapid.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

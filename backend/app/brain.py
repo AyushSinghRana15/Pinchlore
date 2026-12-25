@@ -119,10 +119,40 @@ class Answer(BaseModel):
     question_for_teacher: str
 
 
+class CompareInput(BaseModel):
+    dish: str
+    learner: Person
+    teacher: Person
+    guide: Guide
+    qa: list[Answered]
+    lesson: list[Frame]
+    attempt: list[Frame]
+    attempt_said: list[Said]
+
+
+class Difference(BaseModel):
+    title: str
+    theirs: str
+    yours: str
+    lesson_seconds: float | None
+    attempt_seconds: float | None
+    question_for_teacher: str
+
+
+class Comparison(BaseModel):
+    summary: str
+    differences: list[Difference]
+
+
+class Speech(Protocol):
+    async def transcribe(self, parts: list[tuple[float, bytes]]) -> list[Said]: ...
+
+
 class Brain(Protocol):
     async def route(self, given: RouteInput) -> Route: ...
     async def study(self, given: StudyInput) -> Study: ...
     async def answer(self, given: AnswerInput) -> Answer: ...
+    async def compare(self, given: CompareInput) -> Comparison: ...
     async def translate(self, texts: dict[str, str], language: str) -> dict[str, str]: ...
 
 
@@ -202,3 +232,20 @@ class ScriptedBrain:
 
     async def translate(self, texts: dict[str, str], language: str) -> dict[str, str]:
         return texts
+
+    async def compare(self, given: CompareInput) -> Comparison:
+        at = given.attempt[0].seconds if given.attempt else None
+        return Comparison(summary="Practice mode: the videos were not compared.", differences=[Difference(
+            title="Colour of the onions", theirs="They look brown.", yours="They look pale.",
+            lesson_seconds=given.lesson[0].seconds if given.lesson else None, attempt_seconds=at,
+            question_for_teacher=f"{given.learner.name} tried your {given.dish}, and the onions stayed pale. Does that matter?",
+        )])
+
+
+class ScriptedSpeech:
+    """Hears the same words every time."""
+
+    words = "Practice recording"
+
+    async def transcribe(self, parts: list[tuple[float, bytes]]) -> list[Said]:
+        return [Said(seconds=start, text=self.words) for start, _ in parts]
