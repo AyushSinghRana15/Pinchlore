@@ -8,6 +8,8 @@ from .brain import Brain
 log = logging.getLogger(__name__)
 
 ENGLISH = {
+    "welcome": "Hi {name}, I'm {agent}, the AI helper for the {family} family. I help everyone learn each other's recipes. "
+               "This chat is just between you and me.",
     "ask_video": "{names} would love to learn your {dish}. Next time you make it, could you film it and send it to me here? "
                  "Just your hands and the pan is fine, and talk as you go if you like. You can also tell me in words. "
                  "If you'd rather not, that's fine too.",
@@ -59,11 +61,15 @@ class Phrasebook:
     async def load(self, languages: set[str]) -> None:
         for language in {x.strip().lower() for x in languages} - self._books.keys():
             try:
-                found = await self._brain.translate(ENGLISH, language)
-                # A translation that lost a placeholder would drop a name or dish: keep the English line.
-                self._books[language] = {
-                    k: found[k] if k in found and fields(found[k]) == fields(v) else v for k, v in ENGLISH.items()
-                }
+                book: dict[str, str] = {}
+                for _ in range(2):
+                    # A line that lost a placeholder would drop a name or dish, so it is asked for once more.
+                    if missing := {k: v for k, v in ENGLISH.items() if k not in book}:
+                        found = await self._brain.translate(missing, language)
+                        book |= {k: found[k] for k, v in missing.items() if k in found and fields(found[k]) == fields(v)}
+                if lost := len(ENGLISH) - len(book):
+                    log.warning("Kept %d lines in English", lost)
+                self._books[language] = ENGLISH | book
             except Exception as error:  # noqa: BLE001 - English is better than silence
                 log.warning("Could not translate the fixed wording: %s", type(error).__name__)
 

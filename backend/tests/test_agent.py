@@ -160,14 +160,43 @@ def test_numbers_nobody_said_are_flagged():
     assert to_check(guide, "I use one cup of dal and ३ spoons of ghee") == ["Salt: 2 tsp", "Rest 10 minutes"]
 
 
-def test_a_translation_that_drops_a_name_is_not_used():
+def test_a_translation_that_drops_a_name_is_asked_for_again():
     import asyncio
+
+    asked = []
 
     class Careless:
         async def translate(self, texts, language):
-            return {**{k: v.upper().replace("{NAME}", "{name}") for k, v in texts.items()}, "ready": "{name} hat es geteilt!"}
+            asked.append(set(texts))
+            good = {k: "DE " + v for k, v in texts.items()}
+            bad = {"will_ask": "ohne Namen"} | ({"ready": "{name} hat es geteilt!"} if len(asked) == 1 else {})
+            return good | {k: v for k, v in bad.items() if k in texts}
 
     book = Phrasebook(Careless())  # type: ignore[arg-type]
     asyncio.run(book.load({"German"}))
-    assert book.say("german", "ready", name="Asha", title="Dal") == ENGLISH["ready"].format(name="Asha", title="Dal")
-    assert book.say("german", "declined") == ENGLISH["declined"].upper()
+    assert asked[1] == {"ready", "will_ask"}, "only the damaged lines are asked for again"
+    assert book.say("german", "ready", name="Asha", title="Dal") == "DE " + ENGLISH["ready"].format(name="Asha", title="Dal")
+    assert book.say("german", "will_ask", name="Asha") == ENGLISH["will_ask"].format(name="Asha")
+
+
+def test_people_are_welcomed_in_their_language(family, browser, agents):
+    normal = agents.brain.translate
+
+    async def hindi(texts, language):
+        assert language == "hindi"
+        return {k: "HI " + v for k, v in texts.items()}
+
+    agents.brain.translate = hindi
+    try:
+        ravi, _ = family("Welcome")
+        link = ravi.post("/api/members", json={"name": "Asha", "relation": "", "language": "Hindi"}).json()["link"]
+        asha = browser()
+        asha.post("/api/invites/accept", json={"token": link.split("#")[1]})
+        wait_for(asha, "HI Hi Asha, I'm Pip")
+        say(ravi, "I want to learn Asha's dal recipe")
+        wait_for(asha, "HI Ravi would love to learn")
+        assert not any(b.startswith("HI") for b in heard(ravi))
+        assert sum("I'm Pip" in b for b in heard(asha)) == 1
+    finally:
+        del agents.brain.translate
+        assert agents.brain.translate == normal

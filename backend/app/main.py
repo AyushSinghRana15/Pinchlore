@@ -30,6 +30,7 @@ from .db import Database, one, rows, run, the, use_family
 from .live import Live, changed
 from .media import Storage
 from .outbox import emit
+from .phrases import ENGLISH
 
 HEARTBEAT = 25.0
 FAMILIES_PER_HOUR = 10
@@ -194,11 +195,10 @@ async def _add_member(conn, family_id: UUID, family: str, agent: str, p: Person,
                 VALUES (:m, :f, :n, :r, :l, :o)"""),
         {"m": member_id, "f": family_id, "n": p.name, "r": p.relation, "l": p.language, "o": organiser},
     )
-    await _agent_says(
-        conn, family_id, member_id,
-        f"Hi {p.name}, I'm {agent}, the AI helper for the {family} family. "
-        "I help everyone learn each other's recipes. This chat is just between you and me.",
-    )
+    if p.language.lower() == "english":
+        await _agent_says(conn, family_id, member_id, ENGLISH["welcome"].format(name=p.name, agent=agent, family=family))
+    else:  # the agent welcomes them in their own language
+        await emit(conn, family_id, "message", member_id=member_id)
     return member_id
 
 

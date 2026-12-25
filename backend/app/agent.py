@@ -135,6 +135,7 @@ class Agent:
         Returns "done", "none" when nothing waits, or "voice" when it must be turned into words first.
         """
         family_id, me = UUID(ref.family_id), UUID(ref.member_id)
+        await self._welcome(family_id, me)
         async with self.db.family(family_id) as conn:
             message = await one(conn, """SELECT m.id, m.body, c.state AS voice FROM messages m
                 LEFT JOIN recordings c ON c.id = m.recording_id
@@ -157,6 +158,21 @@ class Agent:
             if await run(conn, "UPDATE messages SET handled_at = now() WHERE id = :i AND handled_at IS NULL", i=message.id):
                 await self._act(Desk(conn, family_id, members, self.book), me, message.body, route, answer)
         return "done"
+
+    async def _welcome(self, family_id: UUID, me: UUID) -> None:
+        """Greets someone new in their own language. The API has already greeted people who use English."""
+        new = """SELECT m.name, f.name AS family, f.agent_name FROM members m, families f WHERE m.id = :m
+                 AND NOT EXISTS (SELECT 1 FROM messages x WHERE x.member_id = m.id AND x.sender = 'agent')"""
+        async with self.db.family(family_id) as conn:
+            if not await one(conn, new, m=me):
+                return
+            members = await self._members(conn)
+        with paying(family_id):
+            await self.book.load({m.language for m in members})
+        async with self.db.family(family_id) as conn:
+            if who := await one(conn, new, m=me):
+                await Desk(conn, family_id, members, self.book).say(
+                    me, "welcome", name=who.name, agent=who.agent_name, family=who.family)
 
     async def _scene(
         self, conn: AsyncConnection, members: Sequence[Row[Any]], me: UUID, message: Row[Any]

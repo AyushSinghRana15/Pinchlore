@@ -85,7 +85,7 @@ Pinchlore/
 |---|---|
 | Requests, videos, follow-up questions, recipes, tries, corrections, deletion | Tested automatically in a browser, with scripted AI |
 | Family isolation, reminders, days of waiting, interrupted uploads | Tested automatically |
-| Claude Haiku 5.5: English, Hindi and mixed messages, silent videos, comparing two tries | Passes its checks, on made-up messages and drawn videos |
+| Claude Haiku 5.5: English, Hindi and mixed messages, silent videos, comparing two tries | Passes its checks, on made-up messages and drawn videos. Asking a relative was tried live in the app; a whole live recipe wasn't, because the test credit ran out |
 | Speech to text (Whisper) | Built, not tried on real speech yet: OpenRouter needs credit first |
 | Notifications | Built, not tried on a real phone yet |
 | Monitoring, encrypted backups and restoring them | Tried on one computer |
