@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, OFFLINE, problem } from "@/lib/api";
+import { remember } from "@/lib/here";
 
 export default function Join() {
   const [token, setToken] = useState("");
@@ -22,7 +23,7 @@ export default function Join() {
     setBusy(true); setError("");
     try {
       const { error } = await api.POST("/api/invites/accept", { body: { token } });
-      if (!error) return location.replace("/");
+      if (!error) { remember(true); return location.replace("/app"); }
       setError(problem(error));
     } catch { setError(OFFLINE); }
     setBusy(false);

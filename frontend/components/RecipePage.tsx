@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Family, type Guide, OFFLINE, problem, type Recipe, recording } from "@/lib/api";
+import { fetchRecipe, seen } from "@/lib/recipes";
+import { turn } from "@/lib/turn";
 import { GuideEditor } from "./GuideEditor";
 import { Clip } from "./Clip";
 import { VideoButton } from "./VideoButton";
@@ -9,7 +11,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60))
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 
 export function RecipePage({ id, family, news, refresh }: { id: string; family: Family; news?: number; refresh: () => Promise<void> }) {
-  const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [recipe, setRecipe] = useState<Recipe | null>(seen.recipes.get(id) ?? null);
   const [old, setOld] = useState<{ id: number; guide: Guide } | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
@@ -17,19 +19,19 @@ export function RecipePage({ id, family, news, refresh }: { id: string; family: 
 
   const load = useCallback(async () => {
     try {
-      const { data, error } = await api.GET("/api/recipes/{recipe_id}", { params: { path: { recipe_id: id } } });
+      const { data, error } = await fetchRecipe(id);
       if (data) { setRecipe(data); setError(""); } else { setRecipe(null); setError(problem(error)); }
     } catch { setError(OFFLINE); }
   }, [id]);
   useEffect(() => { void load(); }, [load, news]);
 
   if (!recipe) return <div className="scroll">{error ? <><p role="alert">{error}</p><a className="quiet" href="#recipes">All recipes</a></> : <p className="soft">Opening…</p>}</div>;
-  if (editing) return <GuideEditor recipe={recipe} onDone={(saved) => { setEditing(false); if (saved) void load(); }} />;
+  if (editing) return <GuideEditor recipe={recipe} onDone={async (saved) => { if (saved) await load(); turn(() => setEditing(false)); }} />;
 
   const guide = old?.guide ?? recipe.guide;
   const flagged = (line: string) => !old && recipe.check.includes(line);
   const mark = <em className="check">please check</em>;
-  function jump(to: number) { if (video.current) { video.current.currentTime = to; void video.current.play(); video.current.scrollIntoView({ block: "start", behavior: "smooth" }); } }
+  function jump(to: number) { if (video.current) { video.current.currentTime = to; void video.current.play(); video.current.scrollIntoView({ block: "nearest", behavior: "smooth" }); } }
   async function act(work: () => Promise<{ error?: unknown }>, done: () => void) {
     setError("");
     try { const { error } = await work(); if (error) setError(problem(error)); else done(); } catch { setError(OFFLINE); }
@@ -53,11 +55,15 @@ export function RecipePage({ id, family, news, refresh }: { id: string; family: 
         <p className="note">Some amounts weren&apos;t in your own words, so they&apos;re marked &quot;please check&quot;. Correct the recipe or save it as it is to confirm them.</p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
-      {recipe.lesson && <video ref={video} controls playsInline preload="metadata" poster={recording(recipe.lesson, "poster")} src={recording(recipe.lesson)} aria-label={`${recipe.teacher} making ${recipe.dish}`} />}
+      <div className="spread">
+      <div className="look">
+      {recipe.lesson && <video ref={video} style={{ viewTransitionName: `dish-${id}` }} controls playsInline preload="metadata" poster={recording(recipe.lesson, "poster")} src={recording(recipe.lesson)} aria-label={`${recipe.teacher} making ${recipe.dish}`} />}
 
       {guide.ingredients.length > 0 && <><h2>Ingredients</h2>
         <ul>{guide.ingredients.map((x, i) => <li key={i}><strong>{x.name}</strong>{x.amount && `: ${x.amount}`} {x.amount && flagged(`${x.name}: ${x.amount}`) && mark}</li>)}</ul></>}
       {guide.tools.length > 0 && <><h2>Tools</h2><ul>{guide.tools.map((x, i) => <li key={i}>{x}</li>)}</ul></>}
+      </div>
+      <div className="do">
       <h2>Steps</h2>
       <ol className="steps">
         {guide.steps.map((s, i) => (
@@ -103,13 +109,15 @@ export function RecipePage({ id, family, news, refresh }: { id: string; family: 
         </section>
       )}
 
+      </div>
+      </div>
       <details>
         <summary>How this recipe came together</summary>
         <ul className="history">{recipe.versions.map((v) => <li key={v.id}><button className="quiet" onClick={() => void showVersion(v.id)}>{day(v.created_at)}</button> {v.reason}</li>)}</ul>
       </details>
       {recipe.mine && !old && (
         <div className="row">
-          <button className="primary" onClick={() => setEditing(true)}>{recipe.check.length ? "Check or correct it" : "Correct it"}</button>
+          <button className="primary" onClick={() => turn(() => setEditing(true))}>{recipe.check.length ? "Check or correct it" : "Correct it"}</button>
           <button className="quiet danger" onClick={() => {
             if (confirm(`Delete ${recipe.guide.title} for the whole family?\n\nThis removes its videos, history and messages. It can't be undone.`))
               void act(() => api.DELETE("/api/recipes/{recipe_id}", { params: { path: { recipe_id: id } } }), () => { location.hash = "recipes"; });

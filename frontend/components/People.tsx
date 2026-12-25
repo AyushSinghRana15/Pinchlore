@@ -46,7 +46,8 @@ export function People({ family, refresh, onSignOut }: { family: Family; refresh
   }
 
   return (
-    <div className="scroll">
+    <div className="scroll household">
+      <div>
       {error && <p className="error" role="alert">{error}</p>}
       {invite && (
         <section className="invite" aria-live="polite">
@@ -77,6 +78,8 @@ export function People({ family, refresh, onSignOut }: { family: Family; refresh
           <button className="primary" disabled={busy}>Make invite link</button>
         </form>
       )}
+      </div>
+      <div>
       <Notifications pushKey={family.push_key} agent={family.agent_name} />
       <section>
         <h2>Your account</h2>
@@ -84,6 +87,7 @@ export function People({ family, refresh, onSignOut }: { family: Family; refresh
         <br />
         <button className="quiet danger" onClick={leave}>{organiser ? "Delete the whole family space" : "Delete me and everything I added"}</button>
       </section>
+      </div>
     </div>
   );
 }

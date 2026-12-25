@@ -6,7 +6,8 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil((async () => {
-    const [open] = await self.clients.matchAll({ type: "window" });
-    return open ? open.focus() : self.clients.openWindow("/");
+    const windows = await self.clients.matchAll({ type: "window" });
+    const open = windows.find((w) => new URL(w.url).pathname === "/app");
+    return open ? open.focus() : self.clients.openWindow("/app");
   })());
 });

@@ -14,6 +14,14 @@ Every family has dishes that live in one person's hands. Pinchlore is a private 
 
 ## What it looks like
 
+![The website: a 3D pan of dal with spice bowls beside the words "Learn the dish from the person who makes it"](docs/images/website.jpg)
+
+The app fits the screen it's on. On a laptop, the video stays beside the steps:
+
+![Asha's Sunday dal on a laptop, with her video and ingredients beside the steps](frontend/public/site/recipe.jpg)
+
+On a phone:
+
 | A question about a real difference | The recipe, with the moment in the video | The family's library |
 |---|---|---|
 | ![A chat asking Asha whether pale onions matter, with her video and Ravi's side by side](docs/images/screen-question.png) | ![Recipe steps, each with a button that opens the video at that second](docs/images/screen-steps.png) | ![Two saved recipes with their pictures](docs/images/screen-library.png) |
@@ -50,10 +58,14 @@ The reasons behind each choice are in the [tech sheet](docs/tech-sheet.md).
 ```
 Pinchlore/
 ├── frontend/                What people see (Next.js)
-│   ├── app/                 Pages: home, and join by invite link
+│   ├── app/
+│   │   ├── (site)/          Public website: home, how it works, privacy, questions, start
+│   │   ├── app/             The family's space: chat, recipes, family
+│   │   └── join/            Opening an invite link
 │   ├── components/          Chat, recipes, video, voice, family
-│   ├── lib/                 Talks to the backend, uploads, notifications
-│   └── e2e/                 Browser tests of the whole journey
+│   │   └── site/            The website's moving parts
+│   ├── lib/                 Talks to the backend, uploads, notifications, the 3D scene
+│   └── e2e/                 Browser tests of the website and the whole journey
 │
 ├── backend/                 Rules, data and the agent (FastAPI, Postgres)
 │   ├── app/
@@ -84,6 +96,7 @@ Pinchlore/
 | Part | Status |
 |---|---|
 | Requests, videos, follow-up questions, recipes, tries, corrections, deletion | Tested automatically in a browser, with scripted AI |
+| Website and app on phone, tablet and laptop sizes, with and without 3D | Tested automatically in Chrome. Other browsers not checked yet |
 | Family isolation, reminders, days of waiting, interrupted uploads | Tested automatically |
 | Claude Haiku 5.5: English, Hindi and mixed messages, silent videos, comparing two tries | Passes its checks, on made-up messages and drawn videos. Asking a relative was tried live in the app; a whole live recipe wasn't, because the test credit ran out |
 | Speech to text (Whisper) | Built, not tried on real speech yet: OpenRouter needs credit first |

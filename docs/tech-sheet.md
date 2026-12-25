@@ -9,6 +9,8 @@ Pinchlore. Decided 2026-12-25. Goal: **portfolio project**, so clear architectur
 | Layer | Choice | By | Why |
 |---|---|---|---|
 | Frontend | Next.js, TypeScript, installable web app | You | Relatives open a link; nothing to install |
+| 3D and motion | three.js for the home page scene, browser view transitions between screens | Default | The scene loads after the page and pauses off screen. A drawing replaces it where 3D can't run, and reduced motion is respected |
+| Fonts | Baloo 2 and Mukta, served by the app | Default | Cover Latin and Devanagari; no requests to Google |
 | API types | TypeScript client generated from FastAPI's OpenAPI schema | Default | Frontend and backend can't drift apart |
 | Live updates | Server-sent events | Default | Simpler than WebSockets; messages go up by normal requests |
 | Backend | FastAPI, Python 3.12, Pydantic | You | Strong AI and video libraries |
@@ -135,7 +137,7 @@ Test on at least 5 real recordings per language. Compare wrong words, especially
 | Unit | pytest | Rules and parsing |
 | Database | pytest with real Postgres | Family isolation |
 | Workflow | Temporal's time-skipping test server | Days of waiting, in seconds |
-| Browser | Playwright | Ask, upload, answer, try, correct, delete, voice message |
+| Browser | Playwright | Every website page at three sizes; ask, upload, answer, try, correct, delete, voice message |
 | AI quality | `npm run evals`, graded by plain code | Understanding, languages, invented amounts, planted instructions, comparing videos |
 
 Normal CI uses a scripted AI, so it is free and repeatable. AI quality tests run on demand.

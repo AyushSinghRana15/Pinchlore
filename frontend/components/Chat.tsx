@@ -14,8 +14,17 @@ export function Chat({ messages, family, refresh }: { messages: Message[]; famil
   // Kept until the message arrives, so pressing Send again can't post it twice.
   const attempt = useRef<{ body: string; id: string } | null>(null);
   const last = messages.at(-1)?.id;
+  // Shows that a reply is coming, but only for something sent just now, and not forever.
+  const from = messages.at(-1)?.sender, first = useRef(true);
+  const [thinking, setThinking] = useState(false);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    setThinking(from === "member");
+    const enough = setTimeout(() => setThinking(false), 45_000);
+    return () => clearTimeout(enough);
+  }, [last, from]);
   // Braces matter: newer browsers return a Promise here, which React would treat as a cleanup function.
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [last]);
+  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [last, thinking]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
@@ -33,9 +42,9 @@ export function Chat({ messages, family, refresh }: { messages: Message[]; famil
 
   return (
     <>
-      <div className="scroll" aria-live="polite">
+      <div className="scroll chat" aria-live="polite">
         {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.sender}`}>
+          <div key={m.id} className={`bubble ${m.sender}${m.id === last ? " newest" : ""}`}>
             {m.body}
             {m.recording && <audio controls preload="none" src={recording(m.recording)} />}
             {m.clips && (
@@ -47,6 +56,7 @@ export function Chat({ messages, family, refresh }: { messages: Message[]; famil
             {m.card && m.recipe_id && <a className="quiet" href={`#recipe/${m.recipe_id}`}>Open the recipe</a>}
           </div>
         ))}
+        {thinking && <div className="bubble agent dots" aria-hidden="true"><i /><i /><i /></div>}
         {family.video_wanted && (
           <VideoButton kind="lesson" recipe={family.video_wanted.recipe_id} label={`Send your ${family.video_wanted.dish} video`} family={family} refresh={refresh} />
         )}

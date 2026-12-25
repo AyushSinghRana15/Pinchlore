@@ -14,7 +14,7 @@ function watched(page: Page) {
 }
 async function start(browser: Browser, name: string) {
   const page = watched(await (await browser.newContext()).newPage());
-  await page.goto("/");
+  await page.goto("/start");
   await page.getByLabel("Family name").fill(name);
   await page.getByLabel("Your name").fill("Ravi");
   await page.getByRole("button", { name: "Start our family" }).click();
@@ -65,14 +65,14 @@ test("a filmed recipe, a try, a question and a correction", async ({ browser }) 
   await say(asha, "Yes, wait until they are brown");
   await expect(ravi.locator("dd").filter({ hasText: "wait until they are brown" })).toBeVisible();
 
-  await asha.getByRole("link", { name: "Recipes" }).click();
+  await asha.getByRole("link", { name: "Recipes", exact: true }).click();
   await asha.getByRole("link", { name: /Asha's dal/ }).click();
   await asha.getByRole("button", { name: /orrect it/ }).click();
   await asha.getByLabel("Name").fill("Asha's Sunday dal");
   await asha.getByRole("button", { name: "Save" }).click();
   await expect(asha.getByRole("heading", { name: "Asha's Sunday dal" })).toBeVisible();
   await ravi.goBack();
-  await ravi.getByRole("link", { name: "Recipes" }).click();
+  await ravi.getByRole("link", { name: "Recipes", exact: true }).click();
   await ravi.getByLabel("Search recipes").fill("sunday");
   await expect(ravi.getByRole("link", { name: /Sunday dal/ })).toBeVisible();
 
