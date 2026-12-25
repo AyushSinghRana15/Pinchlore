@@ -5,7 +5,7 @@
 
 Every family has dishes that live in one person's hands. Pinchlore is a private AI helper that collects them: it asks the relative who makes the dish for a video, asks about the parts they forgot to mention, and saves the whole process for the family.
 
-> **Work in progress.** The database and API are built and tested. The screens, workflows and AI are next. See [what works today](#what-works-today).
+> **Work in progress.** You can start a family, invite relatives and send messages today. The agent's replies, video and recipes are next. See [what works today](#what-works-today).
 
 ## How a recipe travels
 
@@ -27,39 +27,39 @@ Every family has dishes that live in one person's hands. Pinchlore is a private 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img alt="Built and tested: FastAPI API and Postgres database. Planned: Next.js web app, Caddy, Temporal workflows, agent worker, media worker and Claude Haiku 5.5." src="docs/images/architecture-light.svg">
+  <img alt="Built and tested: Next.js frontend, Caddy, FastAPI API and Postgres database. Planned: Temporal workflows, agent worker, media worker and Claude Haiku 5.5." src="docs/images/architecture-light.svg">
 </picture>
 
 **Each family is sealed off by the database itself.** The API signs in with a role that sees nothing until a family is set, and then sees only that family. Tests try to break this on every table.
 
-The reasons behind each choice are in the [tech sheet](TECH_SHEET.md).
+The reasons behind each choice are in the [tech sheet](docs/tech-sheet.md).
 
 ## Project structure
 
 ```
 Pinchlore/
-├── backend/                 The API and database
+├── frontend/                What people see (Next.js)
+│   ├── app/                 Pages: home, and join by invite link
+│   ├── components/          Chat, family list, start a family
+│   └── lib/                 Talks to the backend
+│
+├── backend/                 Rules and data (FastAPI, Postgres)
 │   ├── app/
-│   │   ├── main.py          Web addresses: families, invites, chat
+│   │   ├── main.py          Families, invites and chat
 │   │   ├── auth.py          Invite links and sign-in sessions
 │   │   ├── db.py            Opens the database for one family at a time
 │   │   ├── live.py          Tells open screens when something changed
 │   │   ├── migrate.py       Creates and updates the database
 │   │   └── config.py        Settings and passwords
 │   ├── migrations/          Database changes, in order
-│   └── tests/
-│       ├── test_isolation.py   Tries to reach another family's data
-│       └── test_api.py         Invites, chat, sign-out, live updates
+│   └── tests/               Family isolation, invites, chat
 │
-├── prototype/               First version, with scripted replies
-│   ├── src/                 The agent's behaviour, being rebuilt in backend/
-│   ├── public/              Its chat and recipe screens
-│   └── test/
-│
+├── infra/                   Web server settings
+├── docs/                    Plan, tech sheet and the pictures here
 ├── scripts/                 Setup and API key checks
-├── docs/images/             The pictures on this page
-├── PLAN.md                  The idea, milestones and risks
-└── TECH_SHEET.md            The stack and the reasons for it
+├── prototype/               First version, being rebuilt above
+│
+└── compose.yaml             Starts everything together
 ```
 
 ## What works today
@@ -67,16 +67,26 @@ Pinchlore/
 | Part | Status |
 |---|---|
 | Family isolation in Postgres | Built and tested |
-| Invites, sign-in, private chat, live updates | API built and tested |
+| Invites, sign-in, private messages, live updates | Built and tested |
+| Web app that works on phones | Built, checked by hand |
+| Everything running together in Docker | Built, on one computer |
 | Asking, follow-ups and recipe library | Prototype only, with scripted replies |
-| Web app | Next |
-| Workflows that wait days (Temporal) | Planned |
+| Agent replies and workflows that wait days (Temporal) | Next |
 | Video, speech and AI | Planned |
 | Deployment and monitoring | Planned |
 
 ## Try it
 
-**The prototype** shows the whole journey. It needs Node 24 or newer, and FFmpeg.
+**The app** needs Docker running, and Node for the setup command.
+
+```bash
+npm run setup
+docker compose up --build -d --wait
+```
+
+Open http://localhost:4310, start a family and make an invite link. To be two people at once, open the invite in a private window. Pip, the family's helper, doesn't reply yet. To stop the app, run `docker compose down`; your data is kept.
+
+**The prototype** shows the whole journey, with scripted replies. It needs Node 24 or newer, and FFmpeg.
 
 ```bash
 cd prototype
@@ -85,7 +95,7 @@ npm run family -- "Singh" "Asha:Grandmother:English" "Ravi:Grandson:English"
 npm run demo
 ```
 
-Open each printed link in its own tab, then ask for "Asha's dal recipe" as Ravi. Replies are scripted, and the video isn't studied.
+Open each printed link in its own tab, then ask for "Asha's dal recipe" as Ravi. The video is stored but not studied.
 
 **The backend tests** need Python 3.12, [uv](https://docs.astral.sh/uv/) and Docker running. They start their own temporary Postgres.
 

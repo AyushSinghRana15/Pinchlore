@@ -1,0 +1,71 @@
+"use client";
+import { type FormEvent, useState } from "react";
+import { api, type Family, OFFLINE, problem } from "@/lib/api";
+import { PersonFields, readPerson } from "./PersonFields";
+
+export function People({ family, refresh, onSignOut }: { family: Family; refresh: () => Promise<void>; onSignOut: () => void }) {
+  const [invite, setInvite] = useState<{ name: string; link: string } | null>(null);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const organiser = family.members.find((m) => m.id === family.me)?.organiser;
+
+  async function run(work: () => Promise<void>) {
+    setBusy(true); setError(""); setCopied(false);
+    try { await work(); } catch { setError(OFFLINE); }
+    setBusy(false);
+  }
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget, person = readPerson(new FormData(form));
+    void run(async () => {
+      const { data, error } = await api.POST("/api/members", { body: person });
+      if (!data) return setError(problem(error));
+      setInvite({ name: person.name, link: data.link }); form.reset(); await refresh();
+    });
+  }
+  function reinvite(id: string, name: string, joined: boolean) {
+    const signOut = joined && confirm(`Was ${name}'s old phone lost or replaced?\n\nOK signs out their other devices. Cancel keeps them signed in.`);
+    void run(async () => {
+      const { data, error } = await api.POST("/api/members/{member_id}/invite", { params: { path: { member_id: id } }, body: { sign_out_devices: signOut } });
+      if (!data) return setError(problem(error));
+      setInvite({ name, link: data.link }); await refresh();
+    });
+  }
+
+  return (
+    <div className="scroll">
+      {error && <p className="error" role="alert">{error}</p>}
+      {invite && (
+        <section className="invite" aria-live="polite">
+          <h2>Send this link to {invite.name}</h2>
+          <p className="soft">It works once, for 7 days. Only share it with {invite.name}: whoever opens it signs in as them.</p>
+          <code>{invite.link}</code>
+          <div>
+            <button className="quiet" onClick={() => navigator.clipboard.writeText(invite.link).then(() => setCopied(true), () => setError("Couldn't copy. Select the link and copy it yourself."))}>{copied ? "Copied" : "Copy link"}</button>
+            <button className="quiet" onClick={() => setInvite(null)}>Done</button>
+          </div>
+        </section>
+      )}
+      <ul className="people">
+        {family.members.map((m) => (
+          <li key={m.id}>
+            <span>
+              <strong>{m.name}</strong>{m.id === family.me && " (you)"}
+              <span className="soft"><br />{[m.relation, m.language, m.organiser ? "Organiser" : m.joined ? "" : "Not joined yet"].filter(Boolean).join(", ")}</span>
+            </span>
+            {organiser && m.id !== family.me && <button className="quiet" disabled={busy} onClick={() => reinvite(m.id, m.name, m.joined)}>New link</button>}
+          </li>
+        ))}
+      </ul>
+      {organiser && (
+        <form className="fields" onSubmit={add}>
+          <h2>Invite someone</h2>
+          <PersonFields you={false} />
+          <button className="primary" disabled={busy}>Make invite link</button>
+        </form>
+      )}
+      <button className="quiet" onClick={() => void run(async () => { await api.POST("/api/sign-out"); onSignOut(); })}>Sign out on this device</button>
+    </div>
+  );
+}

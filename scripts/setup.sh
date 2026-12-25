@@ -7,4 +7,4 @@ mkdir -p infra/secrets
 for name in db_owner_password db_app_password; do
   [ -s "infra/secrets/$name" ] || openssl rand -hex 24 | tr -d '\n' > "infra/secrets/$name"
 done
-echo "Database passwords are ready in infra/secrets."
+echo "Database passwords are ready. Start with: docker compose up --build -d --wait"

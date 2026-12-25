@@ -99,7 +99,7 @@ Video comparison alone is therefore not the selling point. The search was limite
 
 ## Technical approach
 
-See [TECH_SHEET.md](TECH_SHEET.md). Features blocked by outside rules are listed in [README.md](README.md).
+See [the tech sheet](tech-sheet.md). Features blocked by outside rules are listed in [the README](../README.md).
 
 ## Milestones
 
