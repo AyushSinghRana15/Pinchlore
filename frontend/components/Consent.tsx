@@ -20,7 +20,7 @@ export function Consent({ practice, onDone, onCancel }: { practice: boolean; onD
       <h2 id="consent">Before your first recording</h2>
       <ul>
         <li>A recipe video is shared with your family once the recipe is finished. A video of your own try stays private unless you ask about it. Voice messages stay private.</li>
-        <li>{practice ? "In practice mode, nothing is sent to an AI." : "The sound and still pictures from it go to an AI service to be understood. We only use services that don't keep them."}</li>
+        <li>{practice ? "In practice mode, nothing is sent to an AI." : "The sound and still pictures from it go to an AI, through a company called OpenRouter, to be understood. We only use AI providers that don't keep them."}</li>
         <li>Location and other hidden details are removed from videos.</li>
         <li>You can delete your recipes, or everything of yours, at any time.</li>
       </ul>

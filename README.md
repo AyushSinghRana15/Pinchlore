@@ -5,8 +5,6 @@
 
 Every family has dishes that live in one person's hands. Pinchlore is a private AI helper that collects them: it asks the relative who makes the dish for a video, asks about the parts they forgot to mention, and saves the whole process for the family.
 
-> **Work in progress.** The agent already carries a request between relatives, with scripted replies. Video, AI and the recipe screens are being added. See [what works today](#what-works-today).
-
 ## How a recipe travels
 
 <picture>
@@ -14,10 +12,19 @@ Every family has dishes that live in one person's hands. Pinchlore is a private 
   <img alt="Someone asks for a dish, the relative films it, Pinchlore asks what was left out, the recipe is saved, and everyone can cook it. New questions go back to the relative and their answers join the recipe." src="docs/images/how-it-works-light.svg">
 </picture>
 
-## What it is designed to do for a family
+## What it looks like
+
+| A question about a real difference | The recipe, with the moment in the video | The family's library |
+|---|---|---|
+| ![A chat asking Asha whether pale onions matter, with her video and Ravi's side by side](docs/images/screen-question.png) | ![Recipe steps, each with a button that opens the video at that second](docs/images/screen-steps.png) | ![Two saved recipes with their pictures](docs/images/screen-library.png) |
+
+The Kapoors are invented, and their videos are drawings made for this project.
+
+## What it does for a family
 
 - **Everyone replies in their own time.** Asha can answer on Sunday morning, and Ravi can read it after work in another time zone.
 - **It asks what you wouldn't think to ask.** "Cook until ready" becomes "until the oil separates at the edges."
+- **Your mistakes become good questions.** Film your own try. If your onions are paler than hers, she sees both clips and says whether it matters.
 - **Nobody explains the same dish twice.** Each answer is saved with the recipe, for every cousin who asks later.
 - **The recipe outlasts the moment.** The video, the steps and the cook's own words stay together for years.
 - **It doesn't make things up.** If nobody said how much salt, the recipe says so.
@@ -27,10 +34,14 @@ Every family has dishes that live in one person's hands. Pinchlore is a private 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-  <img alt="Built and tested: Next.js frontend, Caddy, FastAPI API and Postgres database. Planned: Temporal workflows, agent worker, media worker and Claude Haiku 5.5." src="docs/images/architecture-light.svg">
+  <img alt="A Next.js frontend and a FastAPI API behind Caddy, a Postgres database locked by family, Temporal workflows, an agent worker that uses Claude Haiku 5.5, and a media worker for video and speech" src="docs/images/architecture-light.svg">
 </picture>
 
 **Each family is sealed off by the database itself.** The API signs in with a role that sees nothing until a family is set, and then sees only that family. Tests try to break this on every table.
+
+**Waiting is part of the design.** A relative may answer in a minute or in ten days. Temporal keeps each request alive through restarts, reminds once in the relative's daytime, and stops after two weeks. It only ever stores IDs, never what anyone said.
+
+**The AI suggests, and code decides.** Claude understands messages, studies videos and proposes one question at a time. It can't choose who gets messaged or what is shared. Amounts nobody said are marked for the relative to check.
 
 The reasons behind each choice are in the [tech sheet](docs/tech-sheet.md).
 
@@ -40,79 +51,73 @@ The reasons behind each choice are in the [tech sheet](docs/tech-sheet.md).
 Pinchlore/
 ├── frontend/                What people see (Next.js)
 │   ├── app/                 Pages: home, and join by invite link
-│   ├── components/          Chat, family list, start a family
-│   └── lib/                 Talks to the backend
+│   ├── components/          Chat, recipes, video, voice, family
+│   ├── lib/                 Talks to the backend, uploads, notifications
+│   └── e2e/                 Browser tests of the whole journey
 │
-├── backend/                 Rules and data (FastAPI, Postgres)
+├── backend/                 Rules, data and the agent (FastAPI, Postgres)
 │   ├── app/
 │   │   ├── main.py          Families, invites and chat
-│   │   ├── agent.py         What the agent does, one step at a time
+│   │   ├── library.py       Reading, correcting and deleting recipes
+│   │   ├── uploads.py       Videos that survive a lost connection
 │   │   ├── workflows.py     Order, waiting for days, retries
+│   │   ├── agent.py         What the agent does, one step at a time
+│   │   ├── recordings.py    Prepares videos and voice messages
 │   │   ├── brain.py         What the AI is asked, and what it may answer
-│   │   ├── relay.py         Hands new events to the workflows
-│   │   ├── auth.py          Invite links and sign-in sessions
-│   │   ├── db.py            Opens the database for one family at a time
-│   │   ├── live.py          Tells open screens when something changed
-│   │   ├── migrate.py       Creates and updates the database
-│   │   └── config.py        Settings and passwords
+│   │   ├── openrouter.py    The live AI, its instructions and its budget
+│   │   └── …                Sign-in, database, notifications, monitoring
 │   ├── migrations/          Database changes, in order
-│   └── tests/               Family isolation, invites, chat
+│   ├── tests/               Isolation, journeys, media, AI client
+│   └── evals/               Checks on the real AI's answers
 │
-├── infra/                   Web server settings
-├── docs/                    Plan, tech sheet and the pictures here
-├── scripts/                 Setup and API key checks
-├── prototype/               First version, being rebuilt above
+├── infra/                   Web server, Temporal, Grafana and backups
+├── docs/                    Tech sheet, deployment guide, plan, pictures
+├── scripts/                 Setup, key checks and the demo family
+├── prototype/               The first version, kept for reference
 │
-└── compose.yaml             Starts everything together
+├── compose.yaml             Starts everything together
+└── compose.prod.yaml        Changes for a real server
 ```
 
 ## What works today
 
 | Part | Status |
 |---|---|
-| Family isolation in Postgres | Built and tested |
-| Invites, sign-in, private messages, live updates | Built and tested |
-| Web app that works on phones | Built, checked by hand |
-| Everything running together in Docker | Built, on one computer |
-| Requests, follow-up questions, reminders, waiting for days (Temporal) | Built and tested, with scripted replies |
-| Video, speech and AI | In progress |
-| Recipe library screens | In progress |
-| Deployment and monitoring | Planned |
+| Requests, videos, follow-up questions, recipes, tries, corrections, deletion | Tested automatically in a browser, with scripted AI |
+| Family isolation, reminders, days of waiting, interrupted uploads | Tested automatically |
+| Claude Haiku 5.5: English, Hindi and mixed messages, silent videos, comparing two tries | Passes its checks, on made-up messages and drawn videos |
+| Speech to text (Whisper) | Built, not tried on real speech yet: OpenRouter needs credit first |
+| Notifications | Built, not tried on a real phone yet |
+| Monitoring, encrypted backups and restoring them | Tried on one computer |
+| Deployment | Files and [guide](docs/deploy.md) ready, no server yet |
+
+It hasn't been used by a real family or with real cooking videos yet.
 
 ## Try it
 
-**The app** needs Docker running, and Node for the setup command.
+You need Docker running, and Node for the short commands.
 
 ```bash
 npm run setup
 docker compose up --build -d --wait
 ```
 
-Open http://localhost:4310, start a family and make an invite link. To be two people at once, open the invite in a private window. Pip, the family's helper, asks the relative, follows up and shares the recipe. For now its replies are scripted. To stop the app, run `docker compose down`; your data is kept.
+Open http://localhost:4310, start a family and make an invite link. To be two people at once, open the invite in a private window. This is **practice mode**: replies are scripted, free and stay on your computer. To stop, run `docker compose down`; your data is kept.
 
-**The prototype** shows the whole journey, with scripted replies. It needs Node 24 or newer, and FFmpeg.
+| To | Run | Also needs |
+|---|---|---|
+| Fill in an invented family | `npm run demo` | The backend set up with `uv sync` |
+| See dashboards, traces and alerts at http://localhost:4320 | `npm run monitor` | About 1 GB of memory |
+| Run the backend tests | `cd backend && uv run pytest -n 4` | [uv](https://docs.astral.sh/uv/), FFmpeg |
+| Run the browser tests | `cd frontend && npm ci && npm run e2e` | Chrome, FFmpeg, the app in practice mode |
 
-```bash
-cd prototype
-npm install
-npm run family -- "Singh" "Asha:Grandmother:English" "Ravi:Grandson:English"
-npm run demo
-```
+### Use the real AI
 
-Open each printed link in its own tab, then ask for "Asha's dal recipe" as Ravi. The video is stored but not studied.
+1. Copy `.env.example` to `.env` and paste your OpenRouter key. The account needs credit: at least $0.50 for speech.
+2. Check it with `npm run keys`. This sends one tiny paid request.
+3. Set `AI_MODE=live` in `.env` and start the app again.
 
-**The backend tests** need Python 3.12, [uv](https://docs.astral.sh/uv/) and Docker running. They start their own temporary Postgres.
-
-```bash
-cd backend
-uv run pytest
-```
-
-**OpenRouter keys** aren't used by any feature yet. To get ready, copy `.env.example` to `.env`, paste your keys there, and check them from the main folder. Checking is free, apart from one tiny paid request with the main key.
-
-```bash
-npm run keys
-```
+In testing, one AI call cost between $0.0001 and $0.002, so expect a cent or two for each dish. Each family can spend at most $0.50 a day unless you change `DAILY_BUDGET_USD`. Run `npm run evals` to check the AI's answers yourself.
 
 ## Parked for now
 

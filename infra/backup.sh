@@ -10,7 +10,7 @@ now() {
   pg_dump -Fc --no-owner --exclude-table-data=alembic_version pinchlore > /tmp/pinchlore.dump
   restic backup --quiet --host pinchlore --exclude '*.part' /tmp/pinchlore.dump /media
   rm /tmp/pinchlore.dump
-  restic forget --quiet --host pinchlore --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune
+  restic forget --quiet --host pinchlore --keep-within 30d --prune
   restic check --quiet
   echo "Backup finished"
 }

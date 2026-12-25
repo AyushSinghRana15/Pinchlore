@@ -2,7 +2,7 @@
 
 Pinchlore. Decided 2026-12-25. Goal: **portfolio project**, so clear architecture, tests, a real deployment and a good demo matter more than scale.
 
-**You** marks your choice. **Default** marks a gap I filled; change any of them before we build.
+**You** marks a choice made by the project owner. **Default** marks a gap filled while building. This describes what is built; the [README](../README.md#what-works-today) says how far each part is tested.
 
 ## Stack
 
@@ -56,10 +56,13 @@ Only Caddy is reachable from the internet. Temporal, Postgres and Grafana are no
 
 **Workflows**
 
-- `RecipeRequest`: ask, wait for video, study, ask up to 5 questions, save, deliver.
+- `Conversation`: one per member. Handles their messages in order.
 - `RelativeInbox`: one per relative, so they only ever have one open request.
-- `FollowUp`: send a question the recipe can't answer to the relative, then update the recipe.
-- `DeleteRecipe`: remove rows, media and any running workflow.
+- `Request`: a recipe or a single follow-up question. Ask, wait, remind once, study, ask again or finish.
+- `Attempt`: prepare a learner's video and compare it with the relative's.
+- `Notify` and `RemoveFiles`: send a notification; delete recordings until they are really gone.
+
+**No lost messages.** A change and its announcement are saved in one database transaction. A relay hands announcements to Temporal and deletes each one only after Temporal has it. The relay's login can read that one table and nothing else. Workflows treat every signal as "look again", so a repeat is harmless.
 
 ## Family isolation
 
@@ -74,9 +77,9 @@ An unfinished recipe and its video are visible only to the person teaching it.
 
 ## Main tables
 
-`families`, `members`, `invites`, `sessions`, `push_subscriptions`, `messages`, `recipes`, `recipe_versions`, `recipe_steps`, `ingredients`, `recordings`, `transcript_segments`, `questions`, `requests`, `request_askers`, `ai_calls`
+`families`, `members`, `invites`, `sessions`, `push_subscriptions`, `messages`, `recipes`, `recipe_versions`, `recordings`, `questions`, `requests`, `request_askers`, `ai_calls`, `outbox`
 
-Each amount or time links to the transcript or answer it came from. `ai_calls` stores tokens, cost, time and outcome, not the content.
+A recipe's steps and ingredients are saved as one document per version, because they are always read and changed together. Amounts that nobody said or typed are flagged. `ai_calls` stores tokens, cost, time and outcome, not the content.
 
 ## AI
 
@@ -84,8 +87,9 @@ Each amount or time links to the transcript or answer it came from. `ai_calls` s
 - **Privacy:** every request sets `provider.zdr: true`, so OpenRouter only uses providers that don't store it.
 - **Free models** can be tried on made-up recipes. Real family data never goes to them.
 - **Price:** $0.10 in and $0.50 out per million tokens. Requests over 100,000 tokens cost five times more, so the app keeps each one below that.
-- **Estimated cost:** a few US cents per dish. To be measured.
-- **Quality risk:** Haiku is the smallest Claude model. A test set of real dishes decides whether it is good enough. The model name is a setting, so upgrading is easy.
+- **Cost:** in testing, one call cost between $0.0001 and $0.002. A dish takes several, so expect a cent or two.
+- **Daily limit:** $0.50 for each family by default.
+- **Quality risk:** Haiku is the smallest Claude model. It passes the checks in `backend/evals`, which use made-up messages and drawn videos. Real cooking videos still have to show whether it is good enough. The model name is a setting, so upgrading is easy.
 - **Output** is checked against a schema. Amounts nobody said are flagged for the family to confirm.
 - **We do not train a model.** The app sends requests to an existing one.
 
@@ -116,12 +120,12 @@ Test on at least 5 real recordings per language. Compare wrong words, especially
 - Chats, video stills and speech go only to AI providers with zero data retention. The app names OpenRouter and tells families this.
 - Location and other metadata are removed from videos.
 - Logs and traces hold IDs and timings, never chats, recipes or keys.
-- Deleting a recipe removes its video and history. Backups expire after 30 days.
+- Deleting a recipe removes its video and history. Backups are kept for 30 days.
 
 ## Observability
 
-- **Track:** request to finished recipe, waiting time, failed steps, video processing time, AI cost per dish, questions answered or skipped, corrected amounts.
-- **Alert on:** API down, workflows stuck, disk over 80%, backup failed, daily AI spend over the limit.
+- **Track:** finished recipes, questions answered or skipped, failed steps, video processing time, AI cost and speed, API speed.
+- **Alert on:** agent stopped, failing steps, API errors, slow API, unusual AI spending. Disk space and failed backups don't have alerts yet.
 - One trace follows a request from the API through Temporal to the AI call.
 
 ## Testing
@@ -131,28 +135,17 @@ Test on at least 5 real recordings per language. Compare wrong words, especially
 | Unit | pytest | Rules and parsing |
 | Database | pytest with real Postgres | Family isolation |
 | Workflow | Temporal's time-skipping test server | Days of waiting, in seconds |
-| Browser | Playwright | Ask, upload, answer, open recipe |
-| AI quality | Saved real dishes with expected results | Invented amounts, useful questions |
+| Browser | Playwright | Ask, upload, answer, try, correct, delete, voice message |
+| AI quality | `npm run evals`, graded by plain code | Understanding, languages, invented amounts, planted instructions, comparing videos |
 
 Normal CI uses a scripted AI, so it is free and repeatable. AI quality tests run on demand.
 
 ## Server
 
-Starting estimate: 4 CPU cores, 8 GB memory, 160 GB disk. Measure before renting. Database and media are backed up every night, encrypted, to a different provider. Practise a restore before the demo.
+The whole app uses about 800 MB of memory when idle, and about 1 GB more with monitoring. A server with 4 GB is a sensible start. See the [deployment guide](deploy.md). Database and media are backed up every night, encrypted.
 
 ## Known tradeoffs
 
 - One server means an outage stops everything. Fine for a portfolio.
 - Temporal and the Grafana stack are heavy for this size. They are here because you chose them and they show real skills.
 - iPhone users must add the app to their home screen to get notifications.
-
-## Build order
-
-1. Monorepo, Docker Compose, database, row security and isolation tests
-2. Invites, sessions, chat and live updates
-3. Temporal workflows with a scripted AI
-4. Uploads and video processing
-5. Haiku 5.5, speech comparison and AI quality tests
-6. Recipe library, versions and follow-up questions
-7. Observability, CI/CD, deployment and backups
-8. Demo family and walkthrough

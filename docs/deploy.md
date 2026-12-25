@@ -46,7 +46,7 @@ To go back, restore the backup into a fresh install of the old version. Older ve
 
 ## Backups
 
-A backup runs every night and keeps 7 days, 4 weeks and 3 months. **Copy `infra/secrets/backup_password` somewhere safe now.** Without it, no backup can be opened.
+A backup runs every night and is kept for 30 days. **Copy `infra/secrets/backup_password` somewhere safe now.** Without it, no backup can be opened.
 
 Backups on the same server don't survive losing the server. Send them to S3-compatible storage by adding `RESTIC_REPOSITORY`, `BACKUP_ACCESS_KEY` and `BACKUP_SECRET_KEY` to `.env`.
 
@@ -56,7 +56,7 @@ Backups on the same server don't survive losing the server. Send them to S3-comp
 | List backups | `docker compose exec backup sh /backup.sh list` |
 | Restore into a fresh install | `docker compose exec backup sh /backup.sh restore` |
 
-Restoring refuses to run if the database already has families in it. Requests that were waiting for a relative carry on afterwards. Something a family deleted can stay in backups for up to 3 months.
+Restoring refuses to run if the database already has families in it. Requests that were waiting for a relative carry on afterwards. Something a family deleted can stay in backups for up to 30 days.
 
 ## Watching it
 

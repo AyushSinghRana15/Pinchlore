@@ -92,3 +92,4 @@ legend { font-weight: 600; padding: 0 0 6px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .step { display: grid; gap: 6px; padding-bottom: 8px; }
 .fields textarea { resize: vertical; }
+.steps .quiet { display: block; }

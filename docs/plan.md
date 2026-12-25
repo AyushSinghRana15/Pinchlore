@@ -1,5 +1,7 @@
 # Pinchlore: project plan
 
+> Written before building. For what exists now, see the [README](../README.md) and [tech sheet](tech-sheet.md). The open question is still the one below: does it help with real cooking videos?
+
 Last updated: 2026-12-25.
 
 ## What it is

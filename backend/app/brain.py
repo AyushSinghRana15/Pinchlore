@@ -214,6 +214,9 @@ class ScriptedBrain:
         return result("other", reply='Tell me a dish and who makes it, like "Asha\'s dal recipe".')
 
     async def study(self, given: StudyInput) -> Study:
+        if given.previous and not given.questions_left and given.qa:  # a finished recipe only gains the new answer
+            tips = [*given.previous.tips, given.qa[-1].answer]
+            return Study(question=None, guide=given.previous.model_copy(update={"tips": tips}))
         asked = {x.question: x.answer for x in given.qa}
         ready = "How can you tell when it's ready? What do you look for?"
         script = [f"How much of the main ingredient do you use for your {given.dish}? A handful or a cup is fine.", ready]
@@ -234,10 +237,12 @@ class ScriptedBrain:
         return texts
 
     async def compare(self, given: CompareInput) -> Comparison:
-        at = given.attempt[0].seconds if given.attempt else None
+        def late(frames: list[Frame]) -> float | None:
+            return frames[len(frames) * 3 // 4].seconds if frames else None
+
         return Comparison(summary="Practice mode: the videos were not compared.", differences=[Difference(
             title="Colour of the onions", theirs="They look brown.", yours="They look pale.",
-            lesson_seconds=given.lesson[0].seconds if given.lesson else None, attempt_seconds=at,
+            lesson_seconds=late(given.lesson), attempt_seconds=late(given.attempt),
             question_for_teacher=f"{given.learner.name} tried your {given.dish}, and the onions stayed pale. Does that matter?",
         )])
 

@@ -201,8 +201,7 @@ def test_a_correction_survives_the_ai(family, clip, agents):
             old = asha.get(url).json()
             guide = old["guide"] | {"title": "Corrected", "tips": ["Use 7 cloves"]}
             assert asha.put(url, json={"base": old["version"], "guide": guide}).status_code == 204
-        done = await normal(given)
-        return done.model_copy(update={"guide": given.previous})
+        return await normal(given)
 
     agents.brain.study = slow
     try:
@@ -215,6 +214,7 @@ def test_a_correction_survives_the_ai(family, clip, agents):
         del agents.brain.study
     now = ravi.get(url).json()
     assert seen[1] == "Corrected" and now["guide"]["title"] == "Corrected"
+    assert now["guide"]["tips"] == ["Use 7 cloves", "Yes, three whistles"]
     assert now["check"] == [], "what she confirmed isn't questioned again"
 
 
